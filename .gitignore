@@ -6,3 +6,6 @@ outputs/
 .aws/
 access_key/
 logs/
+
+/docs/aws-runbook.md
+/docs/recording.md

@@ -1,6 +1,6 @@
 # CNC 报价 Agent（中文说明）
 
-[三种演示路径和 AWS 验收步骤](docs/aws-runbook.md) · `rehearse.py` 支持 offline、bedrock、agentcore，托管入口仅支持预置样本。另新增了阿里云百炼 DashScope（Qwen）真实调用路径并已验证可用。
+`rehearse.py` 支持 offline、bedrock、agentcore，托管入口仅支持预置样本。另新增了阿里云百炼 DashScope（Qwen）真实调用路径并已验证可用。
 
 把客户发来的询价（RFQ）自动转成一份可审阅的报价单。支持四种输入：邮件正文、
 Excel 零件清单、PowerPoint 规格页、PDF 图纸。

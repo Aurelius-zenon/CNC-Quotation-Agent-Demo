@@ -1,6 +1,6 @@
 # CNC quotation agent
 
-[Rehearsal and deployment runbook](docs/aws-runbook.md) · `rehearse.py` adds offline, bedrock and agentcore paths. Hosted entry point: packaged samples only. Local HTTP verified; AWS deployment pending. A live Alibaba Cloud DashScope (Qwen) path is also wired and verified.
+`rehearse.py` adds offline, bedrock and agentcore paths. Hosted entry point: packaged samples only. Local HTTP verified; AWS deployment pending. A live Alibaba Cloud DashScope (Qwen) path is also wired and verified.
 
 A local LangGraph CLI with three explicit execution modes. **Offline and live Qwen verified; live Bedrock and AgentCore deployment not verified (AWS account suspended).** No model sets prices. See [decision and acceptance spec](docs/quotation-agent-spec.md) for rule IDs, margin assumptions, AgentCore trade-offs, region and costing. Chinese version: [README.zh-CN.md](README.zh-CN.md).
 
