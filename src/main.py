@@ -14,6 +14,7 @@ from .render import render
 
 
 class State(TypedDict):
+    intent: str
     paths: list[Path]
     mode: str
     docs: list[dict]
@@ -22,6 +23,8 @@ class State(TypedDict):
 
 
 def extract(s):
+    if s.get("docs"):
+        return {"docs": s["docs"]}
     return {"docs": [read(p, s["mode"]) for p in sorted(set(s["paths"]))]}
 
 
@@ -38,19 +41,29 @@ def issue(code, owner, action, scope="RFQ", effect="BLOCK_RELEASE"):
 
 def reconcile(s):
     docs = s["docs"]
-    rfqs = {d["rfq"] for d in docs}
+    rfqs = {d["rfq"] for d in docs if d["rfq"]}
     customers = {d["customer"] for d in docs if d["customer"]}
-    if len(rfqs) != 1 or len(customers) > 1:
+    if len(rfqs) > 1 or len(customers) > 1:
         raise ValueError("Mixed RFQs or customers")
     groups = defaultdict(list)
     numbered = {}
     issues = []
+    if not rfqs or not customers:
+        issues.append(
+            issue(
+                "MISSING_IDENTITY",
+                "Estimator",
+                "Confirm RFQ ID and customer before release",
+            )
+        )
     requests = {}
     for doc in docs:
-        if doc["requests"]:
-            if requests and requests != doc["requests"]:
-                raise ValueError("Review conflicting email requests")
-            requests = doc["requests"]
+        for key in ("discount_percent", "delivery_request"):
+            value = doc["requests"].get(key)
+            if value is not None:
+                if key in requests and value != requests[key]:
+                    raise ValueError("Conflicting commercial requests; please clarify")
+                requests[key] = value
         for row in doc["rows"]:
             part = row["facts"]["part"]
             if (
@@ -66,7 +79,9 @@ def reconcile(s):
                         "ENGINEERING_REVIEW",
                         "Engineering",
                         note,
-                        doc["rows"][-1]["facts"]["part"],
+                        doc["rows"][0]["facts"]["part"]
+                        if len({row["facts"]["part"] for row in doc["rows"]}) == 1
+                        else "RFQ",
                     )
                 )
     if (
@@ -135,11 +150,18 @@ def reconcile(s):
                 "price": None,
             }
         )
+    requests["parts"] = list(groups)
     return {
         "report": {
             "quote": "Q-" + uuid4().hex[:8].upper() + "-R1",
             "policy": "v1",
-            "rfq": rfqs.pop(),
+            "rfq": next(iter(rfqs), "RFQ pending"),
+            "intent": s.get("intent", "CREATE_QUOTE"),
+            "manifest": [
+                {k: d[k] for k in ("name", "kind", "status")}
+                for d in docs
+                if "name" in d
+            ],
             "customer": next(iter(customers), "To be confirmed"),
             "mode": s["mode"],
             "requests": requests,
@@ -209,12 +231,20 @@ graph.add_edge("extract", "reconcile")
 graph.add_conditional_edges(
     "reconcile",
     lambda s: (
-        "price" if any(not l["holds"] for l in s["report"]["lines"]) else "review"
+        "review"
+        if s.get("intent") == "REVIEW_RFQ"
+        else "price"
+        if any(not l["holds"] for l in s["report"]["lines"])
+        else "review"
     ),
     ["price", "review"],
 )
 graph.add_edge("price", "review")
-graph.add_edge("review", "render")
+graph.add_conditional_edges(
+    "review",
+    lambda s: END if s.get("intent") == "REVIEW_RFQ" else "render",
+    [END, "render"],
+)
 graph.add_edge("render", END)
 app = graph.compile()
 

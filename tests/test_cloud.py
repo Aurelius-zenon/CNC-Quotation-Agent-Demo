@@ -135,6 +135,7 @@ def test_qwen_success(qwen, tmp_path):
     assert len(r["usage"]) == 1
     assert r["usage"][0]["provider"] == "qwen"
     assert r["usage"][0]["tokens"]["total_tokens"] == 180
+    assert "key" not in r["usage"][0]["tokens"]
     assert (tmp_path / "quote.pdf").exists()
     assert qwen.call_count == 1
 

@@ -141,3 +141,11 @@ Amazon Bedrock inference is required. Use it for real email extraction, not a co
 **Cost evidence:** record run ID, input types, model ID, region, calls including retries, input/output tokens, tool latency, elapsed time and issue counts without logging raw customer documents. For per-million-token rates, sum `(input_tokens × input_rate + output_tokens × output_rate) / 1,000,000` across calls. Cite the actual model, regional rates and date. Add applicable hosting, tools, storage and logging costs or label the figure **inference only**. Zero model calls does not imply zero total cost.
 
 **Scope limits:** the target is the supplied digital layouts, not arbitrary scanned drawings, CAD interpretation, manufacturability certification, live capacity planning or authenticated order release. The demo ends with reviewable drafts.
+
+## V4 intake — acceptance and limits
+
+The Dashboard accepts editable text plus 0–6 named, base64-encoded files (8 MiB total, including EML attachments). TXT and plain-text EML supply text evidence, CSV supplies rows (`part,material,qty,tol,mass,cycle,finish` in mm, kg and minutes), and the existing first-sheet, first-slide and first-page digital layouts remain supported. This is format dispatch, not arbitrary document classification. A–D in the UI populate editable inputs. Legacy explicit case requests and CLI samples remain for regression. No implicit sample fallback in chat or Dashboard.
+
+Operator intent uses English/Chinese rules. Attachments are evidence, not authorization. Missing usable facts prompt clarification. Requests for unauthorized approval or sending must not execute. Review-only bypasses pricing and rendering; attachments alone default to draft preparation. No conversation memory. Qwen/Bedrock extraction uses a manufacturing-specific system prompt and checks copied values against source passages. Offline uses a limited grammar. The model does not set rates, amounts or approval. Source matching is not proof of semantic correctness. Unsupported layouts can block a batch. Live V4 provider and cloud acceptance are separate from offline testing.
+
+New acceptance case: BRK-200, 600 pcs, AL6061, ±0.10 mm, 0.40 kg, 6 min, anodised ⇒ MYR 16,050.00; missing customer or RFQ requires internal confirmation. “Please prepare a quotation for the attached files” without evidence must never load sample A.

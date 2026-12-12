@@ -3,9 +3,12 @@ __pycache__/
 .pytest_cache/
 outputs/
 .env*
+!.env.example
 .aws/
 access_key/
 logs/
+dist/
+.superpowers/
 
 /docs/aws-runbook.md
 /docs/recording.md
