@@ -1,6 +1,8 @@
 # CNC quotation agent
 
-A local LangGraph CLI with two explicit execution modes. **Offline verified; live Bedrock and AgentCore deployment not verified.** No model sets prices. See [decision and acceptance spec](docs/quotation-agent-spec.md) for rule IDs, margin assumptions, AgentCore trade-offs, region and costing. Chinese version: [README.zh-CN.md](README.zh-CN.md).
+[Rehearsal and deployment runbook](docs/aws-runbook.md) · `rehearse.py` adds offline, bedrock and agentcore paths. Hosted entry point: packaged samples only. Local HTTP verified; AWS deployment pending. A live Alibaba Cloud DashScope (Qwen) path is also wired and verified.
+
+A local LangGraph CLI with three explicit execution modes. **Offline and live Qwen verified; live Bedrock and AgentCore deployment not verified (AWS account suspended).** No model sets prices. See [decision and acceptance spec](docs/quotation-agent-spec.md) for rule IDs, margin assumptions, AgentCore trade-offs, region and costing. Chinese version: [README.zh-CN.md](README.zh-CN.md).
 
 ## Status
 
@@ -10,9 +12,11 @@ A local LangGraph CLI with two explicit execution modes. **Offline verified; liv
 | Deterministic pricing engine (Decimal, 2 dp) | Verified |
 | Cross-document conflict detection and holds | Verified |
 | Quote PDF / reply email / internal review list | Verified |
-| Unit and integration tests | 22 passing |
+| Unit and integration tests | 36 passing (including simulated Bedrock and Qwen responses) |
+| Live Qwen invocation (Alibaba Cloud DashScope) | Verified - real model calls, masked-key call log |
 | Live Bedrock invocation | Not verified - AWS account suspended |
 | AgentCore (Runtime / Gateway / Memory) deployment | Not deployed - same cause |
+| Unified model-call logging (`logs/model_calls/*.jsonl`) | Verified |
 
 Nothing is mocked to look like a live capability. The gap is stated here and in
 the video.
@@ -50,6 +54,26 @@ $env:BEDROCK_MODEL_ID = Read-Host 'Available model or inference profile ID'
 ```
 
 Verify one live invocation and inspect `usage` for model, region, request ID, latency and token counts. Use the actual [regional rates](https://aws.amazon.com/bedrock/pricing/) for an inference estimate. Missing configuration, model failure or disagreement with the sample grammar blocks the run; no offline fallback. A structured-only run does not call Bedrock even in this mode.
+
+## Live Qwen acceptance (Alibaba Cloud DashScope)
+
+A real model path that works without AWS. Put your key in `.env` (gitignored; copy from `.env.example`):
+
+```
+DASHSCOPE_API_KEY=sk-your-key
+QWEN_MODEL_ID=qwen-plus
+QWEN_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+```
+
+Then run. The CLI auto-loads `.env` via `src/env.py`:
+
+```powershell
+$py = '.\.venv\Scripts\python.exe'
+& $py -m src.main --mode qwen samples/rfq_email.txt
+& $py -m src.main --mode qwen   # all four files
+```
+
+Expect the same numbers as offline (MYR 74,679.00 email-only; MYR 24,329.00 across all four files with CVR-310 held) because the model only extracts unstructured facts from the email and the pricing engine is unchanged. Every call is appended to `logs/model_calls/<date>.jsonl` with provider, model, endpoint, latency, token counts and a **masked** key (`first4…last2`) — the full key is never logged. If `DASHSCOPE_API_KEY` is missing the run blocks with an error and writes no quote. A structured-only run (no `.txt`) does not call the model even in this mode.
 
 ## Architecture and limits
 

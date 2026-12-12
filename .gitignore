@@ -5,3 +5,4 @@ outputs/
 .env*
 .aws/
 access_key/
+logs/

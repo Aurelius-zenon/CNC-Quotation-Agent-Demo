@@ -220,7 +220,7 @@ app = graph.compile()
 
 
 def run(paths, mode, out):
-    if mode not in ("offline", "bedrock"):
+    if mode not in ("offline", "bedrock", "qwen"):
         raise ValueError("Unknown execution mode")
     out.mkdir(parents=True, exist_ok=True)
     if any(out.iterdir()):
@@ -243,13 +243,16 @@ def run(paths, mode, out):
 
 
 if __name__ == "__main__":
+    from .env import load_dotenv
+
+    load_dotenv()
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", required=True, choices=["offline", "bedrock"])
+    parser.add_argument("--mode", required=True, choices=["offline", "bedrock", "qwen"])
     parser.add_argument("files", nargs="*", type=Path)
     args = parser.parse_args()
     folder = Path("outputs") / (args.mode + "-" + uuid4().hex[:8])
     result = run(args.files or list(Path("samples").glob("*.*")), args.mode, folder)
-    print(args.mode, folder, "Bedrock calls:", len(result["usage"]))
+    print(args.mode, folder, "Model calls:", len(result["usage"]))
     for item in result["lines"]:
         print(
             item["part"],

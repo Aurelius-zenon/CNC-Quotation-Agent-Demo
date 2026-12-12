@@ -1,5 +1,7 @@
 # CNC 报价 Agent（中文说明）
 
+[三种演示路径和 AWS 验收步骤](docs/aws-runbook.md) · `rehearse.py` 支持 offline、bedrock、agentcore，托管入口仅支持预置样本。另新增了阿里云百炼 DashScope（Qwen）真实调用路径并已验证可用。
+
 把客户发来的询价（RFQ）自动转成一份可审阅的报价单。支持四种输入：邮件正文、
 Excel 零件清单、PowerPoint 规格页、PDF 图纸。
 
@@ -19,9 +21,11 @@ LLM 没有任何定价能力，这是刻意的。
 | 确定性定价引擎（Decimal，两位小数） | ✅ 已验证 |
 | 跨文件冲突检测与挂起 | ✅ 已验证 |
 | 报价 PDF / 回复邮件 / 内部审查清单 | ✅ 已验证 |
-| 单元与集成测试 | ✅ 22 项通过 |
+| 单元与集成测试 | ✅ 36 项通过（含模拟 Bedrock 与 Qwen 响应） |
+| 真实 Qwen 调用（阿里云百炼 DashScope） | ✅ 已验证（真实调用 + 脱敏调用日志） |
 | 真实 Bedrock 调用 | ❌ 未验证（账号被 AWS 暂停） |
 | AgentCore（Runtime / Gateway / Memory）部署 | ❌ 未部署（同上） |
+| 统一模型调用记录（`logs/model_calls/*.jsonl`） | ✅ 已验证 |
 
 **没有使用任何 mock 冒充线上能力。** 线上部分缺失就是缺失，README 和视频里都如实写明。
 
@@ -155,6 +159,28 @@ $env:BEDROCK_MODEL_ID = Read-Host '可用模型或推理配置文件 ID'
 > 本次提交未能验证真实调用：AWS 账号在身份验证阶段被暂停，Bedrock 返回
 > `ValidationException: Operation not allowed`，AgentCore 拒绝创建资源。
 > 已向 AWS 提交申诉，并向 Axrail 申请临时 sandbox 账号。
+
+---
+
+## Qwen 模式（阿里云百炼 DashScope，无需 AWS）
+
+不依赖 AWS、今天就能真实跑通的大模型路径。把 Key 放进 `.env`（已 gitignore，可从 `.env.example` 复制）：
+
+```
+DASHSCOPE_API_KEY=sk-你的密钥
+QWEN_MODEL_ID=qwen-plus
+QWEN_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+```
+
+CLI 会通过 `src/env.py` 自动加载 `.env`：
+
+```powershell
+$py = '.\.venv\Scripts\python.exe'
+& $py -m src.main --mode qwen samples/rfq_email.txt
+& $py -m src.main --mode qwen          # 四文件一起跑
+```
+
+预期数字与 offline 完全一致（单邮件 74,679.00；四文件 24,329.00，CVR-310 挂起），因为模型只负责从邮件里抽取零件/折扣/交期，定价引擎没变。每次调用都会追加写入 `logs/model_calls/<日期>.jsonl`，记录 provider、model、endpoint、耗时、token 数和**脱敏**的 key（前 4 位…后 2 位），**完整密钥永不落盘**。缺 `DASHSCOPE_API_KEY` 会直接报错且不生成报价；仅结构化输入（无 `.txt`）不会调用模型。
 
 ---
 
