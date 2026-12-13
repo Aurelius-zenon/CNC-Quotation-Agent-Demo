@@ -1,12 +1,13 @@
 TOLERANCE / 报价审核工作台
-RECORDING NARRATION v2 - BILINGUAL / 录制口播稿（修订版，中英对照）
-Target 8:30 | Read the EN line. 中文只用于核对意思，不要逐字念。
+RECORDING NARRATION v3 - BILINGUAL / 录制口播稿（修订版，中英对照）
+Target 9:00 | Read the EN line. 中文只用于核对意思，不要逐字念。
 
-CHANGES v2 / 本版修订
-1. 删除"买虚拟卡/闲鱼账号/换 IP"整段（对 AWS 合作伙伴是合规红旗）
-2. 新增 AgentCore 组件取舍（用了 3 个、不用 Code Interpreter 与 Browser、为什么）
-3. 新增具体 Region：ap-southeast-5 马来西亚
-4. 删除两处重复的成本说明，修正超时段落
+CHANGES v3 / 本版修订
+1. 新增 [5:50-6:25] 修订闭环：R1 → R2、问题完成状态、历史可回看、补充证据不是授权
+2. 后续段落整体后移，总时长 8:30 → 9:00
+3. 录制前检查更新为 92 passed
+4. 删除"买虚拟卡/闲鱼账号/换 IP"整段（对 AWS 合作伙伴是合规红旗）
+5. 保留 AgentCore 组件取舍、马来西亚 Region、成本三杠杆
 5. 第 7 段不再提阿里云 AgentCore，避免与第 3 段矛盾
 6. 前端已完成，离线命令行降级为备份方案
 
@@ -19,7 +20,7 @@ DON'T SAY / 绝对不要说的三件事
 ================================================================
 BEFORE RECORDING / 录制前
 ================================================================
-1. pytest -q  ->  36 passed
+1. pytest -q  ->  92 passed
 2. python server.py  ->  http://localhost:8080
 3. 刷新页面，默认 C、未运行；窗口 1440x900；隐藏书签与通知
 4. Qwen 必须显示 ready（可选 Offline，但要读对应那句）
@@ -250,7 +251,32 @@ NOTE: 这几句必须一直停在 CVR-310 上面，不要为了让画面"动起�
 
 
 ================================================================
-[5:50-6:40]  THREE OUTPUTS / 三份产物
+[5:50-6:25]  REVISION LOOP / 修订闭环
+================================================================
+SCREEN: Review queue, CVR-310 conflict. Add to supplement batch. Continue analysis.
+画面：Review queue 的 CVR-310 冲突 → 加入补充批次 → Continue analysis。
+
+EN: A hold is not the end of the task.
+中：挂起不是任务的终点。
+
+EN: The reviewer answers the question here, and the agent reruns the same pipeline.
+中：审核人在这里回答问题，Agent 重跑同一条管线。
+
+EN: I confirm eight hundred pieces. That creates revision two.
+中：我确认八百件，于是生成第二版。
+
+EN: The conflict is marked completed at R2, the cover is priced on the confirmed quantity, and the subtotal moves from twenty four thousand three hundred and twenty nine to sixty five thousand nine hundred and ninety three.
+中：冲突在 R2 标记为已完成，泵盖按确认数量定价，小计从 24,329 变为 65,993。
+
+EN: Revision one is still readable. Submitting the same supplement twice is rejected.
+中：第一版仍可回看；重复提交同一条补充会被拒绝。
+
+EN: And a supplement is evidence, not authority. It cannot approve the discount, and it cannot release a part that still has no rate.
+中：补充证据是证据，不是授权。它不能批准折扣，也不能放行仍然没有费率的零件。
+
+
+================================================================
+[6:25-7:20]  THREE OUTPUTS / 三份产物
 ================================================================
 SCREEN: Review queue tab.
 画面：审核队列标签。
@@ -290,7 +316,7 @@ NOTE: PDF 标签会带浏览器自带工具栏，先放大再讲；也可以只�
 
 
 ================================================================
-[6:40-7:40]  REGION / COST / TRACE / 区域、成本、可追溯
+[7:20-8:15]  REGION / COST / TRACE / 区域、成本、可追溯
 ================================================================
 SCREEN: Keep the trace tab open.
 画面：停在追踪页。
@@ -330,7 +356,7 @@ NOTE: "ap-southeast-five" 必须说清楚，这是 brief 直接问的点，含�
 
 
 ================================================================
-[7:40-8:30]  LIMITS + CLOSE / 局限与收尾
+[8:15-9:00]  LIMITS + CLOSE / 局限与收尾
 ================================================================
 SCREEN: Return to case C, top of the quote panel.
 画面：回到 C，报价顶部。
@@ -391,13 +417,13 @@ TIMING / 时长核对
 1:55-2:45  hosting         50s  -> 2:45
 2:45-4:20  demo A          95s  -> 4:20
 4:20-5:50  demo C          90s  -> 5:50
-5:50-6:40  outputs         50s  -> 6:40
-6:40-7:40  region/cost     60s  -> 7:40
-7:40-8:30  limits          50s  -> 8:30
+5:50-6:25  revision loop   35s  -> 6:25
+6:25-7:20  outputs         55s  -> 7:20
+7:20-8:15  region/cost     55s  -> 8:15
+8:15-9:00  limits          45s  -> 9:00
 
 If you run long: 删传动轴那句（省 9 秒）和 PDF 标签那句（省 6 秒）。
-Never cut: 组件取舍段、CVR-310 冲突解释、Region 具体值。
-超时就删传动轴与 PDF 那句；绝不删组件取舍、CVR-310、Region。
+Never cut: 修订闭环、组件取舍段、CVR-310 冲突解释、Region 具体值。
 
 
 ================================================================

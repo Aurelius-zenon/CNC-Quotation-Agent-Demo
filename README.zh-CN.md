@@ -1,6 +1,6 @@
 # CNC 报价 Agent（中文说明）
 
-`rehearse.py` 支持 offline、bedrock、agentcore，托管入口仅支持预置样本。另新增了阿里云百炼 DashScope（Qwen）真实调用路径并已验证可用。
+`rehearse.py` 支持 offline、bedrock、agentcore 三种排练路径，使用打包样例；V4 也支持自定义提交。一个本地 LangGraph CLI，三种显式执行模式。**Offline 与真实 Qwen 已验证；真实 Bedrock 与 AgentCore 部署未验证（AWS 账号被暂停）。** 模型不参与任何定价。阿里云聊天适配器只读最后一条消息，不含会话。
 
 把客户发来的询价（RFQ）自动转成一份可审阅的报价单。支持四种输入：邮件正文、
 Excel 零件清单、PowerPoint 规格页、PDF 图纸。
@@ -13,6 +13,22 @@ LLM 没有任何定价能力，这是刻意的。
 
 ---
 
+## 为什么演示用阿里云？
+
+AWS 在身份验证阶段暂停了账号，因此我无法验证作业要求的 Bedrock 推理路径。我改用阿里云百炼（DashScope）的 Qwen 来跑真实的邮件抽取，定价与审批规则一行未改。这是替代演示，**不构成 Bedrock 要求已满足的证据**。
+
+| AWS 设计 | 阿里云对应物 | 演示实际使用与原因 |
+|---|---|---|
+| Bedrock Converse | 百炼 / Qwen | `src/llm.py` 直接调用 DashScope。两个适配器给 LangGraph 产出同样的邮件字段，但模型输出可能不同。 |
+| Bedrock AgentCore Runtime | 阿里云 AgentCore 自定义代码 | `aliyun_server.py` 用 Chat Completions 暴露同一条报价工作流。本地 HTTP 测试与 ZIP 构建已完成，托管执行未验证。 |
+| AgentCore Gateway | AgentCore 工具管理 / MCP | 没有外部工具网关。定价保留在本地 Python 函数里，模型无法选择费率。 |
+| AgentCore Memory | 系统临时目录中的本地 JSON 会话 | 工作台在本地保留修订历史（`src/sessions.py`）。没有托管 AgentCore Memory 资源，审批证据仍未持久化为业务记录。 |
+| AgentCore Observability / CloudWatch | AgentLoop / SLS | 演示使用应用层的 `review.json` 用量记录，不是托管云追踪。 |
+
+这些是功能对应物，不是可互换的 API。阿里云部署包排除了 `boto3`。日后验证 AWS 时，用完整源码环境跑同样的邮件与四文件案例，对比抽取字段、挂起与价格，并保留 AWS 请求 ID。
+
+---
+
 ## 当前状态
 
 | 项目 | 状态 |
@@ -21,8 +37,11 @@ LLM 没有任何定价能力，这是刻意的。
 | 确定性定价引擎（Decimal，两位小数） | ✅ 已验证 |
 | 跨文件冲突检测与挂起 | ✅ 已验证 |
 | 报价 PDF / 回复邮件 / 内部审查清单 | ✅ 已验证 |
-| 单元与集成测试 | ✅ 36 项通过（含模拟 Bedrock 与 Qwen 响应） |
+| 单元与集成测试 | ✅ 92 项测试 + 16 项子测试通过（含模拟 Bedrock 与 Qwen 响应） |
 | 真实 Qwen 调用（阿里云百炼 DashScope） | ✅ 已验证（真实调用 + 脱敏调用日志） |
+| V4 自由文本 / 附件 intake 与意图分类 | ✅ 已验证（英文与中文；拒绝越权指令） |
+| 多轮修订（`R1` → `R2` → `R3`）与补充证据 | ✅ 本地已实测（离线链路；Qwen 修订链路有单测） |
+| 修订历史查询与问题完成状态 | ✅ 本地已实测 |
 | 真实 Bedrock 调用 | ❌ 未验证（账号被 AWS 暂停） |
 | AgentCore（Runtime / Gateway / Memory）部署 | ❌ 未部署（同上） |
 | 统一模型调用记录（`logs/model_calls/*.jsonl`） | ✅ 已验证 |
@@ -33,6 +52,8 @@ LLM 没有任何定价能力，这是刻意的。
 
 ## 快速开始
 
+以下命令在 Python 3.14 下测试通过。全新检出：
+
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
@@ -41,6 +62,51 @@ python -m venv .venv
 
 `samples/` 里的四个文件是按截图重建的，不是原始下载件。需要重建时运行
 `python make_samples.py`，但不要覆盖你手工改过的样例。
+
+启动本地审查工作台：
+
+```powershell
+.\.venv\Scripts\python.exe server.py
+```
+
+也可以直接运行 `python -m uvicorn src.webapp:app --host 127.0.0.1 --port 8080 --lifespan off`。
+
+打开 `http://localhost:8080`。可以直接输入一段自由文本、上传 TXT / EML / CSV /
+XLSX / PPTX / 数字版 PDF，或加载 A–D 示例。价格、冲突和审批状态常显；辅助说明
+在鼠标悬停对应标题时出现。
+
+展开任一零件行可查看确定性成本构成与来源证据；异常队列、客户回复、生成的 PDF
+和模型调用轨迹也在此渲染。审查项可加入补充批次，重新分析会生成下一修订，并把
+已解决的问题标记为在该修订完成。顶部保留 `R1 / R2` 翻页，详情弹窗显示需求与
+补充证据历史。它调用与 CLI 相同的 `src.main.run` 管线，浏览器里没有任何定价逻辑。
+原有 AgentCore `/ping` 与 `/invocations` 路由仍然可用。
+
+---
+
+## V4 输入与会话修订
+
+- `POST /api/quote` 接受 `message`、`files`（最多 6 个，base64）、`review_only`、
+  `mode`，以及后续修订用的 `session_id` 和 `supplements`。
+- 先做意图分类：`CREATE_QUOTE` / `REVIEW_RFQ` / `CLARIFY` / `OUT_OF_SCOPE` /
+  `UNAUTHORIZED`。要求批准、改费率或直接发送报价会被拒绝，不会执行。
+- 第一次分析返回 `session_id` 与 `R1`。之后只提交
+  `{"mode":"offline","session_id":"...","supplements":["CVR-310\nqty: 800"]}`，
+  每批补充证据生成一个新修订（`R2`、`R3`……），报价编号同步加后缀。
+- 已解决的问题标记为 `COMPLETED`，并记录解决它的修订号；历史修订可通过
+  `GET /api/sessions/<session_id>` 与 `GET /api/sessions/<session_id>/<n>` 回看。
+- 重复、空白或不含有效证据的补充会被拒绝，且不产生新修订。只有最新修订可编辑。
+- 会话存在系统临时目录（`SESSION_STORE` 可覆盖），不写入项目目录。
+- 补充证据是证据，不是授权：它不能批准折扣，也不能放行仍然缺数据的行。
+- 实测：给案例 C 补充 `CVR-310 qty: 800` 后，小计从 R1 的 **MYR 24,329.00**
+  变为 R2 的 **MYR 65,993.00**，数量冲突标记为 Completed · R2。
+- 自由文本验收：`Please quote 600 pcs BRK-200, AL6061, 0.40 kg, 6 min, ±0.10 mm, anodised.`
+  ⇒ **MYR 16,050.00**；缺客户或 RFQ 时要求内部确认；“Please prepare a quotation for
+  the attached files” 在没有证据时绝不加载样例 A。
+- `/invocations` 接受同样的请求但不带 `mode`（由服务端选择）。阿里云
+  `aliyun_server.py` 是无状态聊天适配器，只读最后一条消息，不替代工作台。可发纯
+  文本，或在客户端支持时发 `file` 类型内容块（`file.filename` + 内联
+  `file.file_data`）。不抓取远程 URL。V4 的真实 Qwen 抽取与本地修订流程已验证，
+  托管上传传输未验证。仅使用获授权数据，演示端点保持私有。
 
 ---
 
@@ -88,11 +154,24 @@ $py = '.\.venv\Scripts\python.exe'
 
 | 模块 | 职责 |
 |---|---|
+| `src/webapp.py` | 本地工作台、`/api/quote`、`/api/sessions`，并保留 AgentCore 路由 |
+| `src/intake.py` | 公共请求校验、意图路由、修订策略与问题完成状态 |
+| `src/text_intake.py` | 自由文本意图分类与证据保留式抽取 |
+| `src/sessions.py` | 临时目录中的 JSON 修订持久化与并发锁 |
 | `src/inputs.py` | 四种文档的原生解析 + 一条窄范围的编号邮件语法 |
 | `src/main.py` | 编排：抽取、合并、定价、收集问题、渲染 |
 | `src/pricing.py` | 确定性定价，输出 Decimal 轨迹 |
 | `src/render.py` | 从同一份快照渲染三份产出 |
 | `docs/quotation-agent-spec.md` | 规则 ID、利润率假设、AgentCore 取舍、区域与成本 |
+
+`src/main.py`：抽取 → 归一/校验 → 定价（或跳过） → 判定/升级 → 渲染。离线模式
+没有任何网络调用。实时推理只抽取有序零件标识、折扣请求与交期句子，并与原文核对；
+数字类制造参数在两种模式下都由确定性解析得出。
+
+限制：仅支持提供的版式，只读第一个 sheet、第一页幻灯片、PDF 第一页；无 OCR，
+不支持任意自由格式邮件；schema 或解析错误可能导致整批中止；显式额外折扣一律转
+人工；审批是待处理指派，不是已签署决定；修订历史是本地工作记录，不是认证审计
+日志；没有认证审批 UI、没有对外发送，AgentCore 服务未部署。
 
 ---
 
@@ -187,10 +266,11 @@ $py = '.\.venv\Scripts\python.exe'
 ## 已知限制
 
 - 只支持提供的这几种版式；只读工作簿第一个 sheet、第一页幻灯片、PDF 第一页
-- 不支持 OCR，也不支持任意自由格式的邮件（邮件解析依赖编号列表）
+- 不支持 OCR，也不支持任意自由格式的邮件（离线邮件解析依赖编号列表）
 - 解析或 schema 错误可能导致整批中止
 - 客户额外的折扣请求一律转人工，不会自动应用
-- 审批是一个"待处理"状态，**不是已签署的决定**；没有审批 UI，也没有修订历史
+- 审批是一个"待处理"状态，**不是已签署的决定**；没有审批 UI
+- 修订历史是本地工作记录，**不是**带身份认证的审计日志；只有最新修订可编辑
 - 没有对外发送能力，产出需人工确认后再发出
 - AgentCore 组件尚未部署
 

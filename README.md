@@ -4,7 +4,11 @@
 
 Run `python -m uvicorn src.webapp:app --host 127.0.0.1 --port 8080 --lifespan off` from the project environment. Open http://127.0.0.1:8080. Choose Offline first. Try `Please quote 600 pcs BRK-200, AL6061, 0.40 kg, 6 min, ±0.10 mm, anodised.` or attach TXT, EML, CSV, XLSX, PPTX or digital PDF. Review only skips prices and drafts. Explicit examples remain optional. See the [V4 input limits](docs/quotation-agent-spec.md#v4-intake--acceptance-and-limits).
 
-`POST /api/quote`: `{"message":"Check for conflicts only", "files":[{"name":"parts.csv","data":"<base64>"}], "mode":"offline", "review_only":true}`. `/invocations` takes the same request without mode (server-selected). Alibaba `python aliyun_server.py` serves chat, not the Dashboard. Send plain text, or content blocks of type `file` with `file.filename` and inline `file.file_data` if supported by the client. No remote URL fetching. V4 live inference and hosted upload transport remain unverified. Use authorized data only; keep demo endpoints private.
+`POST /api/quote`: `{"message":"Check for conflicts only", "files":[{"name":"parts.csv","data":"<base64>"}], "mode":"offline", "review_only":true}`. The message is classified before any work: `CREATE_QUOTE`, `REVIEW_RFQ`, `CLARIFY`, `OUT_OF_SCOPE` or `UNAUTHORIZED`. English and Chinese are supported. A request to approve, override a rate or send an offer is refused, not executed. `/invocations` takes the same request without mode (server-selected). Alibaba `python aliyun_server.py` serves a stateless chat adapter, not the Dashboard; it reads only the last message. Send plain text, or content blocks of type `file` with `file.filename` and inline `file.file_data` if supported by the client. No remote URL fetching. V4 live Qwen extraction and the local Dashboard revision flow are verified; hosted upload transport is still unverified. Use authorized data only; keep demo endpoints private.
+
+### Revisions
+
+A first run returns a `session_id` and revision `R1`. To submit corrected or missing facts, post only `{"mode":"offline","session_id":"...","supplements":["CVR-310\nqty: 800"]}`. Each batch creates one new revision (`R2`, `R3`, ...) with a new quote number suffix. Issues that disappear are reported as `COMPLETED` with the revision that resolved them. Duplicate, empty or non-evidential supplements are rejected and create no revision. Only the latest revision is editable; earlier revisions stay readable at `GET /api/sessions/<session_id>` (latest) and `GET /api/sessions/<session_id>/<n>`. Sessions are JSON files in the OS temp directory (`SESSION_STORE` overrides), not project files. Supplements are evidence, not authorization: they cannot approve a discount or release a held line that still lacks data. Verified live: adding `CVR-310 qty: 800` moves case C from MYR 24,329.00 at R1 to MYR 65,993.00 at R2 and marks the quantity conflict completed.
 
 
 `rehearse.py` adds offline, bedrock and agentcore paths. The rehearsal CLI uses packaged samples; V4 also supports custom submissions. Local HTTP verified; AWS deployment pending. A live Alibaba Cloud DashScope (Qwen) path is also wired and verified.
@@ -20,7 +24,7 @@ AWS suspended the account during identity verification, so I could not validate 
 | Bedrock Converse | Model Studio / Qwen | `src/llm.py` calls DashScope directly. Both adapters produce the same email fields for LangGraph. Model outputs can differ. |
 | Bedrock AgentCore Runtime | Alibaba Cloud AgentCore custom code | `aliyun_server.py` exposes the same quotation workflow through Chat Completions. Local HTTP tests and a ZIP build are complete; hosted execution is unverified. |
 | AgentCore Gateway | AgentCore tool management / MCP | No external tool gateway. Pricing stays in a local Python function so the model cannot choose rates. |
-| AgentCore Memory | AgentCore sessions and memory | Not enabled. Each demo case is independent; a disputed quantity stays on hold. |
+| AgentCore Memory | Local JSON session store in the OS temp directory | The Dashboard keeps revision history locally (`src/sessions.py`). No managed AgentCore Memory resource exists, and approval evidence is still not persisted as a business record. |
 | AgentCore Observability / CloudWatch | AgentLoop / SLS | The demo uses application-level `review.json` usage records, not managed cloud traces. |
 
 These are functional counterparts, not interchangeable APIs. The [Alibaba deployment package](docs/aliyun-backend.md) excludes `boto3`. To validate AWS later, use the full source environment and run the same email and four-file cases with Bedrock. Compare extracted fields, holds and prices, and retain the AWS request IDs.
@@ -33,7 +37,9 @@ These are functional counterparts, not interchangeable APIs. The [Alibaba deploy
 | Deterministic pricing engine (Decimal, 2 dp) | Verified |
 | Cross-document conflict detection and holds | Verified |
 | Quote PDF / reply email / internal review list | Verified |
-| Unit and integration tests | Run `python -m pytest -q` (includes simulated provider responses) |
+| Unit and integration tests | 92 tests and 16 subtests pass (`python -m pytest -q`; includes simulated provider responses) |
+| Multi-turn revisions (`R1` → `R2` → …) with supplemental evidence | Verified locally (offline; Qwen revision path unit-tested) |
+| Revision history retrieval (`/api/sessions/...`) and completed-issue tracking | Verified locally |
 | Live Qwen invocation (Alibaba Cloud DashScope) | Verified - real model calls, masked-key call log |
 | Live Bedrock invocation | Not verified - AWS account suspended |
 | AgentCore (Runtime / Gateway / Memory) deployment | Not deployed - same cause |
@@ -72,7 +78,7 @@ Start the local evidence-first review workbench:
 .\.venv\Scripts\python.exe server.py
 ```
 
-Open `http://localhost:8080`. Select evidence set A–D and run offline or, when `DASHSCOPE_API_KEY` is configured, real Qwen extraction. Expand any part line to inspect its deterministic cost build and source evidence. The workbench also renders the exception queue, customer reply, generated PDF and model-call trace. It calls the same `src.main.run` pipeline as the CLI; no pricing logic lives in the browser. The original AgentCore `/ping` and `/invocations` routes remain available.
+Open `http://localhost:8080`. Select evidence set A–D and run offline or, when `DASHSCOPE_API_KEY` is configured, real Qwen extraction. Expand any part line to inspect its deterministic cost build and source evidence. The workbench also renders the exception queue, customer reply, generated PDF and model-call trace. A review item can be added to a supplement batch; reanalysis produces the next revision and marks cleared issues as completed at that revision. The header keeps `R1 / R2` navigation and a details dialog shows the request and supplement history. It calls the same `src.main.run` pipeline as the CLI; no pricing logic lives in the browser. The original AgentCore `/ping` and `/invocations` routes remain available.
 
 ## Live Bedrock acceptance
 
@@ -108,6 +114,6 @@ Expect the same numbers as offline (MYR 74,679.00 email-only; MYR 24,329.00 acro
 
 ## Architecture and limits
 
-`src/main.py`: extract → reconcile/validate → price eligible lines (or skip) → review → render. `src/inputs.py` uses native document readers and a narrow numbered-email grammar. Live inference extracts ordered part identifiers, the requested discount and delivery sentence, checked against the source. Numeric manufacturing inputs come from deterministic parsing in both modes. `src/pricing.py` computes Decimal traces. `src/render.py` renders drafts from one snapshot. No network calls in offline mode.
+`src/main.py`: extract → reconcile/validate → price eligible lines (or skip) → review → render. `src/intake.py` validates the public request and applies revision policy; `src/text_intake.py` classifies operator intent and extracts free text; `src/sessions.py` persists revisions. `src/inputs.py` uses native document readers and a narrow numbered-email grammar. Live inference extracts ordered part identifiers, the requested discount and delivery sentence, checked against the source. Numeric manufacturing inputs come from deterministic parsing in both modes. `src/pricing.py` computes Decimal traces. `src/render.py` renders drafts from one snapshot. No network calls in offline mode.
 
-Scope: supplied layouts only, first workbook sheet, slide and PDF page, no OCR or arbitrary free-form email support. A schema or parsing error can stop the whole batch. Any explicit extra discount request is routed for review. Approval is a pending assignment, not a signed decision. No authenticated approval UI, revision history, outbound delivery or AgentCore services are deployed.
+Scope: supplied layouts only, first workbook sheet, slide and PDF page, no OCR or arbitrary free-form email support. A schema or parsing error can stop the whole batch. Any explicit extra discount request is routed for review. Approval is a pending assignment, not a signed decision. Revision history is a local working record, not an authenticated audit log. No authenticated approval UI, outbound delivery or AgentCore services are deployed.

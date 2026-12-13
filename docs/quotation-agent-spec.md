@@ -130,7 +130,7 @@ Amazon Bedrock inference is required. Use it for real email extraction, not a co
 |---|---|
 | Runtime | First optional integration: host the same graph if a remote invocation can be demonstrated. Otherwise identify the CLI host and live Bedrock call separately. |
 | Gateway | Defer. One in-process pricing function needs no remote discovery. Useful when an ERP or pricing service is separately owned and shared. |
-| Memory | Defer. This is a submitted batch, not a conversation. Durable quote revisions and approval evidence belong in business records. |
+| Memory | Defer managed memory. The Dashboard keeps a local, bounded revision history so corrections can be re-evaluated; durable approval evidence still belongs in an authenticated business record. |
 | Identity | Defer delegated user access. Use IAM for the Bedrock caller. Routing to a role does not authenticate an approver. |
 | Observability | Start with structured application events and Bedrock usage data. Use managed tracing if deployed and verified; do not label local logs as AgentCore traces. |
 | Code Interpreter | Not needed. Reviewed, versioned functions calculate prices. |
@@ -146,6 +146,19 @@ Amazon Bedrock inference is required. Use it for real email extraction, not a co
 
 The Dashboard accepts editable text plus 0–6 named, base64-encoded files (8 MiB total, including EML attachments). TXT and plain-text EML supply text evidence, CSV supplies rows (`part,material,qty,tol,mass,cycle,finish` in mm, kg and minutes), and the existing first-sheet, first-slide and first-page digital layouts remain supported. This is format dispatch, not arbitrary document classification. A–D in the UI populate editable inputs. Legacy explicit case requests and CLI samples remain for regression. No implicit sample fallback in chat or Dashboard.
 
-Operator intent uses English/Chinese rules. Attachments are evidence, not authorization. Missing usable facts prompt clarification. Requests for unauthorized approval or sending must not execute. Review-only bypasses pricing and rendering; attachments alone default to draft preparation. No conversation memory. Qwen/Bedrock extraction uses a manufacturing-specific system prompt and checks copied values against source passages. Offline uses a limited grammar. The model does not set rates, amounts or approval. Source matching is not proof of semantic correctness. Unsupported layouts can block a batch. Live V4 provider and cloud acceptance are separate from offline testing.
+Operator intent uses English/Chinese rules. Attachments are evidence, not authorization. Missing usable facts prompt clarification. Requests for unauthorized approval or sending must not execute. Review-only bypasses pricing and rendering; attachments alone default to draft preparation. Revision memory is local and bounded: earlier turns are sent to the model as context only and are explicitly excluded from extraction. Qwen/Bedrock extraction uses a manufacturing-specific system prompt and checks copied values against source passages. Offline uses a limited grammar. The model does not set rates, amounts or approval. Source matching is not proof of semantic correctness. Unsupported layouts can block a batch. Live V4 provider and cloud acceptance are separate from offline testing.
 
 New acceptance case: BRK-200, 600 pcs, AL6061, ±0.10 mm, 0.40 kg, 6 min, anodised ⇒ MYR 16,050.00; missing customer or RFQ requires internal confirmation. “Please prepare a quotation for the attached files” without evidence must never load sample A.
+
+## V4 sessions and revisions — contract
+
+A first submission returns `session_id` and revision `R1`. A revision request carries only `session_id` and `supplements` (1–20 items, each non-empty and at most 8,000 characters); mixing in `message`, `files` or `review_only` is invalid. Rules enforced in code:
+
+1. **One batch, one revision.** All supplements submitted together are analysed once and produce exactly one new revision. Order within the batch is stable.
+2. **No silent duplicates.** Repeating a supplement already stored, or repeating one inside the same batch, is rejected and creates no revision.
+3. **Evidence required.** A batch whose items contain no part plus at least one usable value is rejected. A malformed item rejects the whole batch atomically; the stored session is unchanged.
+4. **Completion is derived, never asserted.** An issue present in the previous revision but absent now is reported as `COMPLETED` with `resolved_revision`. The caller cannot mark an issue complete directly.
+5. **Append-only revisions.** Only the latest revision accepts supplements. Earlier revisions remain retrievable read-only via `GET /api/sessions/<id>/<n>`.
+6. **Supplements are evidence, not authority.** They cannot approve a discount, override a rate or release a line that still lacks a required input. Authorization remains an authenticated human action outside this demo.
+7. **Bounded context.** For a model-mode revision, prior user and agent turns are supplied as conversation context with an explicit instruction not to extract from them; only the current supplement is extracted.
+8. **Storage.** Sessions are JSON files under `SESSION_STORE` (default: OS temp directory), never inside the project. A per-session lock serialises concurrent revisions. This is a working record, not an audit trail.

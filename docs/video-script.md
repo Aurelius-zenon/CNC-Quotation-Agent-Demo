@@ -11,7 +11,7 @@ Target length 8:30–9:00. English narration. This file supersedes the earlier
 | Terminal | One PowerShell window at `f:\AWS_Demo`, font size 15, no `.env` contents visible |
 | Screen | 1920×1080 or 2560×1440, record the browser window only |
 | Never show | `DASHSCOPE_API_KEY`, `.env`, AWS keys, the account suspension email |
-| Confirm first | `pytest -q` returns 36 passed; Qwen mode is enabled in the UI |
+| Confirm first | `pytest -q` returns 92 passed; Qwen mode is enabled in the UI |
 | Fallback | If Qwen fails live, switch to Offline and say one line: "This run uses the deterministic path." |
 
 Rule: every number you say must be on screen when you say it.
@@ -144,7 +144,25 @@ Rule: every number you say must be on screen when you say it.
 
 ---
 
-## 5:40–6:40 · The three outputs
+## 5:40–6:25 · The correction loop
+
+**Screen:** Stay on case C. In the Review queue, click the CVR-310 conflict and add it to the supplement batch.
+
+> A hold is not the end of the task. The reviewer can answer the question here, and the agent reruns the same pipeline.
+
+**Screen:** The editor pre-fills `CVR-310` and `qty: 800`. Press Continue analysis. Let revision R2 render.
+
+> I confirm eight hundred pieces. That creates revision two. The conflict is now marked completed at R2, the pump cover is priced on the confirmed quantity, and the subtotal moves from twenty four thousand three hundred and twenty nine to sixty five thousand nine hundred and ninety three.
+
+**Screen:** Click the previous-revision arrow, then next. Open the details dialog briefly.
+
+> Revision one is still readable. Nothing is overwritten. The history records the request and the supplement, not just the final number.
+>
+> Two guardrails matter here. Submitting the same supplement twice is rejected, so a double-click cannot quietly change the quote. And a supplement is evidence, not authority: it cannot approve the fifteen percent discount, and it cannot release a part that still has no rate.
+
+---
+
+## 6:25–7:20 · The three outputs
 
 **Screen:** Review queue tab.
 
@@ -166,7 +184,7 @@ Rule: every number you say must be on screen when you say it.
 
 ---
 
-## 6:40–7:40 · Region, cost, traceability
+## 7:20–8:15 · Region, cost, traceability
 
 **Screen:** Keep the trace tab open.
 
@@ -189,22 +207,17 @@ Rule: every number you say must be on screen when you say it.
 
 ---
 
-## 7:40–8:30 · Limits, and close
+## 8:15–9:00 · Limits, and close
 
 **Screen:** Return to case C at the top of the quote panel.
 
 > What is missing, in order of priority.
 >
-> The email parser expects a numbered list, not free prose. There is no OCR for
-> scanned drawings. Approval is a routed status, not a signed workflow. And the
-> AgentCore deployment is written and ready, but not demonstrated on a live
-> account.
+> The offline email parser expects a numbered list, not free prose. There is no OCR for scanned drawings. Approval is a routed status, not a signed workflow, and revision history is a local working record, not an authenticated audit log. And the AgentCore deployment is written and ready, but not demonstrated on a live account.
 >
-> That last one is the honest gap. I would rather show you exactly what runs than
-> describe something I did not run.
+> That last one is the honest gap. I would rather show you exactly what runs than describe something I did not run.
 >
-> The repository has the commands, the rule IDs and the known limits. Thanks for
-> watching.
+> The repository has the commands, the rule IDs and the known limits. Thanks for watching.
 
 ---
 
@@ -218,9 +231,12 @@ Rule: every number you say must be on screen when you say it.
 | Status note | 0:30 | 2:50 |
 | Demo A | 1:20 | 4:10 |
 | Demo C | 1:30 | 5:40 |
-| Outputs | 1:00 | 6:40 |
-| Region / cost / trace | 1:00 | 7:40 |
-| Limits + close | 0:50 | 8:30 |
+| Correction loop | 0:45 | 6:25 |
+| Outputs | 0:55 | 7:20 |
+| Region / cost / trace | 0:55 | 8:15 |
+| Limits + close | 0:45 | 9:00 |
 
 If you run long, cut the drive-shaft sentence in Demo A and the PDF tab in
-Outputs. Never cut the status note or the CVR-310 explanation.
+Outputs. Never cut the status note or the CVR-310 explanation. The correction
+segment is what proves this is an agent, not a one-shot form; keep it if at all
+possible.

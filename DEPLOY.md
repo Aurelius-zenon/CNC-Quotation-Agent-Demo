@@ -17,7 +17,9 @@ Two packages are produced in `dist/`. Pick one per console behaviour.
 | GET | `/healthz` | Health check, returns `{"status": "ok"}` |
 | POST | `/invocations` | Agent contract: `{"case": "A"}` → review + reply (self-contained entry also works) |
 | POST | `/openai/v1/chat/completions` | OpenAI-compatible chat: last user message `A` / `B` / `C` / `D` (self-contained entry only) |
-| POST | `/api/quote` | Workbench API: `{"case": "C", "mode": "qwen"}` |
+| POST | `/api/quote` | Workbench API: `{"message":"...","files":[...],"mode":"qwen"}` or `{"case":"C","mode":"qwen"}`; revisions use `{"session_id":"...","supplements":[...]}` |
+| GET | `/api/sessions/<id>` | Latest stored revision and history |
+| GET | `/api/sessions/<id>/<n>` | Read an earlier revision |
 
 ## Start command / 启动命令
 
@@ -58,10 +60,13 @@ GET  /ping                                       -> {"status":"Healthy"}
 POST /invocations          {"case":"B"}          -> subtotal 74679.00, 0 model calls
 POST /api/quote {"case":"A","mode":"offline"}    -> subtotal 74679.00
 POST /api/quote {"case":"C","mode":"qwen"}       -> subtotal 24329.00, 1 model call
+POST /api/quote {"case":"C","mode":"offline"} then {"session_id":"...","supplements":["CVR-310\nqty: 800"]}
+                                                 -> revision R2, subtotal 65993.00, conflict completed
 ```
 
 Expected numbers: A and B give `74679.00`; all four files give `24329.00` with
-CVR-310 held; the drawing alone returns no subtotal.
+CVR-310 held; the drawing alone returns no subtotal; confirming 800 pieces at
+CVR-310 raises the revision-2 subtotal to `65993.00`.
 
 ## If the gateway returns 504 / 路由超时
 
@@ -82,5 +87,8 @@ The gateway only returns 504 when the container never answered. Check, in order:
 - Model calls are appended to `logs/model_calls/<date>.jsonl` when the filesystem
   is writable. A read-only filesystem is tolerated and does not break a run.
 - Quotations are drafts. Approval is `PENDING` or `NOT_TRIGGERED`; nothing is sent.
+- Revision history is stored as JSON under `SESSION_STORE` (default: OS temp
+  directory). It is a working record, not an authenticated audit log. The
+  stateless chat adapter (`aliyun_server.py`) does not keep sessions.
 - The Amazon Bedrock path (`RUNTIME_MODE=bedrock`) is kept in the code but is not
   exercised on this platform.

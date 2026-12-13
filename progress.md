@@ -1,5 +1,4 @@
-Baseline: 22 tests. Keep untracked scripts local.
-
-Tests: 7 red then 32 green; lint exception and import ordering outstanding. ZIP built after foreground timeout.
-
-HTTP B 200; A-D offline 74679/74679/24329/null. New docs/recording.md supersedes draft scripts.
+Current baseline: 92 tests + 16 subtests pass. Local workbench verified offline and with live Qwen.
+V4 intake, intent guard, sessions and multi-turn revisions verified locally.
+HTTP: A/B 74679.00, C 24329.00, D no subtotal; confirming CVR-310 at 800 gives R2 65993.00.
+Master recording script: docs/video-script.md. Pending: live Bedrock and AgentCore deployment.

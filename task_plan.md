@@ -1,5 +1,5 @@
-1. Test inference failures and Runtime contracts (active).
-2. Implement Runtime and deployment CLI.
-3. Rehearse, sync scripts, record verification limits.
+1. V4 intake, intent classification and revision sessions — complete.
+2. Live Qwen extraction and local review workbench — complete.
+3. Recording script and cue sheet synced to the revision flow — complete.
 
-Local stages 1–3 completed; live acceptance pending. CLI lookup and Docker unavailable, used uv ZIP. Windows GBK console check rerun in UTF-8.
+Pending: live Bedrock and AgentCore deployment, blocked by the suspended AWS account.

@@ -1,7 +1,7 @@
 # 视频中文提示稿（配套 video-script.md）
 
 用法：中文是"要说什么"，英文是"照着念的关键句"。不用逐字背，记住每条要点即可。
-总时长 8:30–9:30，语速放慢，一句一停。
+总时长约 9:00，语速放慢，一句一停。
 
 ---
 
@@ -157,7 +157,32 @@
 
 ---
 
-## ⑥ 区域、成本、可追溯 5:50–7:20
+## ⑥ 修订闭环 5:50–6:35
+
+**目的**：证明这是一个能接受纠正、保留历史的 Agent，而不是一次性表单。
+
+**要说的**
+- 挂起不是终点：审核人就地补充 `CVR-310 qty: 800`，同一管线重跑
+- 生成 R2：冲突标记 Completed · R2，泵盖按 800 件定价，小计从 24,329.00 变为 65,993.00
+- R1 仍可回看；重复提交同一条补充会被拒绝，双击不会悄悄改报价
+- 补充证据是证据不是授权：不能批准 15% 折扣，也不能放行仍缺费率的零件
+
+**必念英文（口语版，约 45 秒）**
+> A hold is not the end of the task. The reviewer can answer the question here,
+> and the agent reruns the same pipeline.
+> I confirm eight hundred pieces. That creates revision two. The conflict is
+> marked completed at R2, the cover is priced on the confirmed quantity, and the
+> subtotal moves from twenty four thousand three hundred and twenty nine to sixty
+> five thousand nine hundred and ninety three.
+> Revision one is still readable. Submitting the same supplement twice is
+> rejected. And a supplement is evidence, not authority: it cannot approve the
+> discount, and it cannot release a part that still has no rate.
+
+**屏幕**：Review queue → CVR-310 加入补充批次 → Continue analysis → R2 → 点上一版箭头
+
+---
+
+## ⑦ 区域、成本、可追溯 6:35–7:30
 
 **目的**：答完 brief 里"生产选哪个区、怎么控成本"这一题。
 
@@ -199,12 +224,12 @@
 
 ---
 
-## ⑦ 局限与收尾 7:20–8:30
+## ⑧ 局限与收尾 7:30–9:00
 
 **要说的（按优先级）**
 1. OCR 与自由格式邮件：现在邮件解析期待编号列表，真实买家写散文，还常附扫描图纸
 2. 冲突规则是政策不是真理：800 vs 1000 应该自动触发澄清邮件，而不只是挂起
-3. 审批只是状态字段不是工作流：需要队列、审计轨迹、以及"谁签的字"
+3. 审批只是状态字段不是工作流：需要队列、审计轨迹、以及"谁签的字"；本地已有修订历史，但它是工作记录，不是带身份认证的审计日志
 4. 线上路径：本次录屏里的真实模型是阿里云百炼 Qwen（DashScope），真实调用、密钥脱敏写日志；Bedrock 与 AgentCore 脚本和接口都在，有 sandbox 就能演示它们也跑起来
 
 **必念英文（口语版，约 70 秒）**
@@ -230,7 +255,7 @@
 
 ---
 
-## 八、录制前 30 秒自检
+## 九、录制前 30 秒自检
 
 - 屏幕上没有密钥、账号 ID、凭证页
 - 终端字号够大（≥16pt），1080p
