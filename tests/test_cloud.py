@@ -140,6 +140,34 @@ def test_qwen_success(qwen, tmp_path):
     assert qwen.call_count == 1
 
 
+def test_qwen_conversation_messages(qwen):
+    from src.llm import infer_qwen
+
+    messages = [
+        {"role": "user", "content": "Initial RFQ"},
+        {"role": "assistant", "content": "Current state"},
+        {"role": "user", "content": "CVR-310 qty 800"},
+    ]
+    infer_qwen(messages[-1]["content"], messages=messages)
+    sent = qwen.call_args.kwargs["messages"]
+    assert sent[0]["role"] == "system" and sent[1:] == messages
+
+
+def test_bedrock_conversation_messages(fake):
+    from src.llm import infer_bedrock
+
+    messages = [
+        {"role": "user", "content": "Initial RFQ"},
+        {"role": "assistant", "content": "Current state"},
+        {"role": "user", "content": "CVR-310 qty 800"},
+    ]
+    infer_bedrock(messages[-1]["content"], messages=messages)
+    assert fake.call_args.kwargs["messages"] == [
+        {"role": item["role"], "content": [{"text": item["content"]}]}
+        for item in messages
+    ]
+
+
 def test_qwen_missing_key(tmp_path, monkeypatch):
     from src.main import run
 

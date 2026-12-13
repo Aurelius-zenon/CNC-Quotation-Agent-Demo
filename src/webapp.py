@@ -6,6 +6,7 @@ import mimetypes
 import os
 from time import perf_counter
 
+from . import sessions
 from .env import load_dotenv
 from .intake import submit
 from .runtime import CASES, ROOT, example, packaged
@@ -66,6 +67,21 @@ async def app(scope, receive, send):
     method, path = scope["method"], scope["path"]
     if method == "GET" and path in {f"/api/examples/{case}" for case in CASES}:
         await respond(send, 200, example(path[-1]))
+        return
+    if method == "GET" and path.startswith("/api/sessions/"):
+        parts = path.strip("/").split("/")
+        try:
+            if len(parts) not in (3, 4):
+                raise ValueError("Invalid session path")
+            session = sessions.load(parts[2])
+            index = len(session["revisions"]) - 1 if len(parts) == 3 else int(parts[3]) - 1
+            if index < 0:
+                raise IndexError("Invalid revision")
+            result = dict(session["revisions"][index])
+            result["revision_count"] = len(session["revisions"])
+            await respond(send, 200, result)
+        except (ValueError, IndexError):
+            await respond(send, 404, {"error": "Session revision not found"})
         return
     if method == "GET" and path == "/api/status":
         await respond(send, 200, status())

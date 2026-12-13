@@ -20,6 +20,8 @@ class State(TypedDict):
     docs: list[dict]
     report: dict
     out: Path
+    revision: int
+    quote_id: str
 
 
 def extract(s):
@@ -61,10 +63,15 @@ def reconcile(s):
         for key in ("discount_percent", "delivery_request"):
             value = doc["requests"].get(key)
             if value is not None:
-                if key in requests and value != requests[key]:
+                if (
+                    key in requests
+                    and value != requests[key]
+                    and not doc.get("supplement")
+                ):
                     raise ValueError("Conflicting commercial requests; please clarify")
                 requests[key] = value
-        for row in doc["rows"]:
+        for original in doc["rows"]:
+            row = dict(original, supplement=True) if doc.get("supplement") else original
             part = row["facts"]["part"]
             if (
                 row["line"] is not None
@@ -112,6 +119,14 @@ def reconcile(s):
             )
 
         for key in FIELDS:
+            confirmed = [
+                row["facts"][key]
+                for row in rows
+                if row.get("supplement") and key in row["facts"]
+            ]
+            if confirmed:
+                facts[key] = confirmed[-1]
+                continue
             values = {row["facts"][key] for row in rows if key in row["facts"]}
             if len(values) > 1:
                 choices = " or ".join(
@@ -151,9 +166,11 @@ def reconcile(s):
             }
         )
     requests["parts"] = list(groups)
+    quote_id = s.get("quote_id") or "Q-" + uuid4().hex[:8].upper()
+    revision = s.get("revision", 1)
     return {
         "report": {
-            "quote": "Q-" + uuid4().hex[:8].upper() + "-R1",
+            "quote": f"{quote_id}-R{revision}",
             "policy": "v1",
             "rfq": next(iter(rfqs), "RFQ pending"),
             "intent": s.get("intent", "CREATE_QUOTE"),

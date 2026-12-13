@@ -1,6 +1,6 @@
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
-const state = { result: null, pdfUrl: null, busy: false };
+const state = { result: null, pdfUrl: null, busy: false, drafts: [] };
 let lang = localStorage.getItem('tolerance-language') === 'zh' ? 'zh' : 'en';
 
 const TEXT = {
@@ -52,7 +52,13 @@ const TEXT = {
   qwenNote: ['Real Qwen extraction, cross-checked against the local grammar. Pricing never uses a model.', '真实 Qwen 抽取结果会与本地语法交叉核验，模型绝不参与定价。'],
   modeToast: ['The model may extract and explain. It never calculates a price.', '模型只负责抽取和解释，绝不计算价格。'],
   copied: ['Reply draft copied', '回信草稿已复制'], copyManual: ['Select the draft text to copy', '请选择草稿文本手动复制'],
-  aboutMode: ['About inference modes', '关于推理模式'], switchLanguage: ['Switch to Chinese', '切换为英文']
+  aboutMode: ['About inference modes', '关于推理模式'], switchLanguage: ['Switch to Chinese', '切换为英文'],
+  details: ['Details', '详情'], originalRequest: ['Original request', '原始需求'], supplementalEvidence: ['Supplemental evidence', '补充证据'],
+  addEvidence: ['Add to batch', '加入批量补充'], selectedForBatch: ['Added to batch', '已加入待提交'], readOnly: ['Read-only version', '只读版本'],
+  editorHelp: ['Complete each selected item, then continue analysis once.', '逐项填写补充证据，全部完成后点击一次继续分析。'],
+  confirmReanalyze: ['Continue analysis', '继续分析'], cancel: ['Cancel', '取消'], remove: ['Remove', '移除'],
+  batchEvidence: ['Batch supplemental evidence', '批量补充证据'], completedItems: ['Completed', '已完成'],
+  completedIn: ['Completed in', '完成于'], noPending: ['no review items remain', '没有遗留审核项'], pendingRemain: ['review items remain', '项仍需处理']
 };
 
 const STATIC = [
@@ -70,6 +76,7 @@ const STATIC = [
   ['.section-heading span', 'canonicalBom'], ['.section-heading h2', 'quotationLines'], ['.section-heading p', 'inspectHint'],
   ['.line-head span:nth-child(1)', 'linePart'], ['.line-head span:nth-child(2)', 'specification'], ['.line-head span:nth-child(3)', 'qty'], ['.line-head span:nth-child(4)', 'unitCost'], ['.line-head span:nth-child(5)', 'netUnit'], ['.line-head span:nth-child(6)', 'totalMyr'],
   ['#panel-reply .artifact-toolbar span', 'replyArtifact'], ['#panel-pdf .artifact-toolbar span', 'pdfArtifact'], ['#copy-reply', 'copyDraft'], ['#download-pdf', 'downloadPdf'],
+  ['#revision-details', 'details'], ['#supplement-submit', 'confirmReanalyze'], ['#supplement-cancel', 'cancel'], ['#completed-items h3', 'completedItems'],
   ['main > footer > span:nth-child(1)', 'footer1'], ['main > footer > span:nth-child(3)', 'footer3']
 ];
 const t = (key) => TEXT[key]?.[lang === 'zh' ? 1 : 0] ?? key;
@@ -86,6 +93,7 @@ function applyLanguage() {
   $('#language-toggle').setAttribute('aria-label', t('switchLanguage'));
 
   $('#mode-note').textContent = t(selected('mode') === 'qwen' ? 'qwenNote' : 'offlineNote');
+  $('#supplement-editor').title = t('editorHelp');
   setBusy(state.busy);
   checkStatus();
   showInputs();
@@ -114,7 +122,13 @@ async function checkStatus() {
 }
 
 function selected(name) {
-  return $(`input[name="${name}"]:checked`).value;
+  const options = $$(`input[name="${name}"]`);
+  const checked = options.find(input => input.checked);
+  if (checked) return checked.value;
+  const fallback = options.find(input => !input.disabled) || options[0];
+  if (!fallback) throw new Error(`Missing ${name} selection`);
+  fallback.checked = true;
+  return fallback.value;
 }
 
 function setBusy(busy) {
@@ -129,13 +143,36 @@ function setBusy(busy) {
     $('#quote-content').hidden = true;
     $('#error-state').hidden = true;
   }
+  if (state.result) {
+    $('#revision-prev').disabled = busy || state.result.revision <= 1;
+    $('#revision-next').disabled = busy || state.result.revision >= state.result.revision_count;
+  }
+}
+
+function applyResult(data) {
+  state.result = data;
+  state.source = data.review.intent;
+  state.part = null;
+  state.dirty = false;
+  state.drafts = [];
+  $('#supplement-editor').hidden = true;
+  $('#supplement-error').textContent = '';
+  render(data);
+  $('#start').hidden = true;
+  $('#error-state').hidden = true;
+  $('#quote-content').hidden = false;
 }
 
 async function runQuote() {
   if (state.busy) return;
-  clearRun();
+  const previous = state.result;
   $('#start').hidden = true;
+  $('#error-state').hidden = true;
   setBusy(true);
+  if (previous) {
+    $('#quote-content').hidden = false;
+    $('#loading-state').hidden = true;
+  }
   try {
     const response = await fetch('/api/quote', {
       method: 'POST',
@@ -145,16 +182,16 @@ async function runQuote() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
     if (!data.review) {
-      $('#start').hidden = false;
-      $('#start-title').textContent = data.intent;
-      $('#start-note').textContent = data.message;
+      if (previous) {
+        toast(data.message);
+      } else {
+        $('#start').hidden = false;
+        $('#start-title').textContent = data.intent;
+        $('#start-note').textContent = data.message;
+      }
       return;
     }
-    state.source = data.review.intent;
-    state.part = null;
-    state.result = data;
-    render(data);
-    $('#quote-content').hidden = false;
+    applyResult(data);
   } catch (error) {
     $('#error-message').textContent = error.message;
     $('#error-state').hidden = false;
@@ -164,8 +201,13 @@ async function runQuote() {
   }
 }
 
-function render(data) {
+function render(data = state.result) {
   const report = data.review;
+  const revision = data.revision || 1;
+  const revisionCount = data.revision_count || revision;
+  $('#revision-label').textContent = `R${revision} / R${revisionCount}`;
+  $('#revision-prev').disabled = state.busy || revision <= 1;
+  $('#revision-next').disabled = state.busy || revision >= revisionCount;
   const priced = report.lines.filter((line) => line.price);
   const held = report.lines.filter(line => line.holds.length);
   const reviewOnly = report.intent === 'REVIEW_RFQ';
@@ -185,7 +227,7 @@ function render(data) {
   $('#metric-held').textContent = held.length;
   $('#metric-issues').textContent = report.issues.length;
   $('#metric-calls').textContent = report.usage.length;
-  $('#metric-elapsed').textContent = integer(data.elapsed_ms);
+  $('#metric-elapsed').textContent = integer(data.elapsed_ms || 0);
   $('#review-count').textContent = report.issues.length;
   $('#trace-count').textContent = report.usage.length;
   $('#line-rows').innerHTML = report.lines.map(lineTemplate).join('');
@@ -195,6 +237,11 @@ function render(data) {
   $('#review-list').innerHTML = report.issues.length
     ? report.issues.map(issueTemplate).join('')
     : emptyTemplate(t('noExceptions'), t('noExceptionsHint'));
+  const completed = data.completed_issues || [];
+  $('#completed-items').hidden = !completed.length;
+  $('#completed-count').textContent = completed.length;
+  $('#completed-list').innerHTML = completed.map(completedTemplate).join('');
+  renderSupplementEditor();
   $('#reply-draft').textContent = data.reply;
   renderTrace(report.usage, report.mode);
   if (state.pdfUrl) URL.revokeObjectURL(state.pdfUrl);
@@ -281,10 +328,20 @@ function evidenceTemplate(line) {
   }).join('');
 }
 
-function issueTemplate(issue) {
+function issueKey(issue) {
+  return JSON.stringify([issue.code, issue.scope, issue.next_action]);
+}
+
+function issueTemplate(issue, index) {
   const owners = { Customer: '客户', Engineering: '工程', Procurement: '采购', Estimator: '估价员', 'Sales manager': '销售经理', 'Production planning': '生产计划' };
   const owner = lang === 'zh' ? (owners[issue.owner] || issue.owner) : issue.owner;
-  return `<article class="review-card ${issue.owner === 'Customer' ? 'customer' : ''}"><header><code>${esc(issue.code)}</code><span class="pending">● ${t('pending')}</span></header><p>${esc(translateAction(issue.next_action))}</p><footer><span>${lang === 'zh' ? '负责人' : 'OWNER'} / ${esc(owner)}</span><span>${esc(issue.scope)}</span></footer></article>`;
+  const editable = state.result?.revision === state.result?.revision_count;
+  const selected = state.drafts.some(draft => draft.key === issueKey(issue));
+  return `<article class="review-card ${issue.owner === 'Customer' ? 'customer' : ''} ${editable ? 'editable' : ''} ${selected ? 'selected' : ''}" ${editable ? `role="button" tabindex="0" aria-pressed="${selected}" data-issue-index="${index}"` : ''}><header><code>${esc(issue.code)}</code><span class="pending">● ${t('pending')}</span></header><p>${esc(translateAction(issue.next_action))}</p><footer><span>${lang === 'zh' ? '负责人' : 'OWNER'} / ${esc(owner)} · ${esc(issue.scope)}</span><span class="issue-action">${t(selected ? 'selectedForBatch' : editable ? 'addEvidence' : 'readOnly')}${editable && !selected ? ' →' : ''}</span></footer></article>`;
+}
+
+function completedTemplate(issue) {
+  return `<article class="review-card completed"><header><code>${esc(issue.code)}</code><span class="completed-badge">${t('completedItems')} · R${esc(issue.resolved_revision)}</span></header><p>${esc(translateAction(issue.next_action))}</p><footer><span>${esc(issue.scope)}</span><span>${t('completedIn')} R${esc(issue.resolved_revision)}</span></footer></article>`;
 }
 
 function emptyTemplate(title, copy) {
@@ -323,10 +380,159 @@ function selectTab(name) {
   ['review', 'reply', 'pdf', 'trace'].forEach((tab) => $(`#panel-${tab}`).hidden = tab !== name);
 }
 
+async function loadRevision(revision) {
+  if (state.busy || !state.result?.session_id) return;
+  setBusy(true);
+  $('#quote-content').hidden = false;
+  $('#loading-state').hidden = true;
+  try {
+    const response = await fetch(`/api/sessions/${state.result.session_id}/${revision}`);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Revision unavailable');
+    applyResult(data);
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
+function showRevisionDetails() {
+  const data = state.result;
+  if (!data) return;
+  $('#revision-dialog-title').textContent = `${data.review.quote} · ${data.review.rfq}`;
+  $('#conversation-history').innerHTML = data.history.map((event) => {
+    if (event.role === 'user') {
+      return `<li class="turn user-turn"><strong>${esc(t(event.kind === 'request' ? 'originalRequest' : 'supplementalEvidence'))}</strong><pre>${esc(event.text)}</pre></li>`;
+    }
+    const summary = lang === 'zh'
+      ? `分析完成：${event.pending ? `${event.pending} 项仍需处理` : '没有遗留审核项'}${event.completed ? `；${event.completed} 项已完成` : ''}${event.subtotal ? `；小计 MYR ${fixed(event.subtotal)}` : ''}`
+      : `Analysis complete: ${event.pending ? `${event.pending} review items remain` : 'no review items remain'}${event.completed ? `; ${event.completed} completed` : ''}${event.subtotal ? `; subtotal MYR ${fixed(event.subtotal)}` : ''}`;
+    return `<li class="turn agent-turn"><strong>Agent · R${event.revision}</strong><p>${esc(summary)}</p></li>`;
+  }).join('');
+  $('#revision-dialog').showModal();
+}
+
+function supplementSeed(issue) {
+  const line = state.result.review.lines.find(item => item.part === issue.scope);
+  if (!line) return '';
+  const match = issue.code === 'SPEC_CONFLICT'
+    ? issue.next_action.match(/^Confirm (\w+):/)
+    : issue.code.match(/^MISSING_(.+)/);
+  const field = match?.[1]?.toLowerCase();
+  if (!field) return `${line.part}\n`;
+  const candidates = line.evidence.filter(row => row.facts[field] != null);
+  const value = issue.code === 'SPEC_CONFLICT' && candidates.length ? candidates.at(-1).facts[field] : '';
+  return `${line.part}\n${field}: ${value}`;
+}
+
+function renderSupplementEditor() {
+  const visible = state.result?.revision === state.result?.revision_count && state.drafts.length;
+  $('#supplement-editor').hidden = !visible;
+  if (!visible) return;
+  $('#supplement-title').textContent = `${t('batchEvidence')} (${state.drafts.length})`;
+  $('#supplement-fields').innerHTML = state.drafts.map((draft, index) => `
+    <div class="supplement-field">
+      <div class="supplement-field-heading"><strong>${esc(draft.issue.code)} · ${esc(draft.issue.scope)}</strong><button type="button" class="draft-remove" data-remove-draft="${index}">${t('remove')}</button></div>
+      <textarea rows="3" data-draft-text="${index}" aria-label="${esc(draft.issue.code)} · ${esc(draft.issue.scope)}">${esc(draft.text)}</textarea>
+    </div>`).join('');
+}
+
+function openSupplement(index) {
+  if (state.busy || state.result.revision !== state.result.revision_count) return;
+  const issue = state.result.review.issues[index];
+  if (!issue) return;
+  const key = issueKey(issue);
+  const existing = state.drafts.findIndex(draft => draft.key === key);
+  if (existing < 0) state.drafts.push({key, issue, text: supplementSeed(issue)});
+  $('#supplement-error').textContent = '';
+  render();
+  selectTab('review');
+  const target = $(`[data-draft-text="${existing < 0 ? state.drafts.length - 1 : existing}"]`);
+  target?.focus();
+  $('#supplement-editor').scrollIntoView({block:'nearest'});
+}
+
+function removeDraft(index) {
+  if (state.busy || !state.drafts[index]) return;
+  state.drafts.splice(index, 1);
+  $('#supplement-error').textContent = '';
+  render();
+}
+
+async function submitSupplement() {
+  const supplements = state.drafts.map(draft => draft.text.trim());
+  if (!supplements.length || supplements.some(text => !text)) {
+    $('#supplement-error').textContent = t('editorHelp');
+    return;
+  }
+  if (state.busy || !state.result?.session_id || state.result.revision !== state.result.revision_count) return;
+  setBusy(true);
+  $('#quote-content').hidden = false;
+  $('#loading-state').hidden = true;
+  $('#supplement-submit').disabled = true;
+  $('#supplement-error').textContent = '';
+  try {
+    const response = await fetch('/api/quote', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        mode: state.result.review.mode.toLowerCase(),
+        session_id: state.result.session_id,
+        supplements
+      })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+    applyResult(data);
+    toast(copy(
+      `R${data.revision} updated · ${data.completed_issues.length} completed · ${data.review.issues.length} pending`,
+      `R${data.revision} 已更新 · ${data.completed_issues.length} 项已完成 · ${data.review.issues.length} 项待处理`
+    ));
+    $('#review-list').scrollIntoView({block:'nearest'});
+  } catch (error) {
+    $('#supplement-error').textContent = error.message;
+  } finally {
+    setBusy(false);
+    $('#supplement-submit').disabled = false;
+  }
+}
+
+$('#revision-prev').addEventListener('click', () => loadRevision(state.result.revision - 1));
+$('#revision-next').addEventListener('click', () => loadRevision(state.result.revision + 1));
+$('#revision-details').addEventListener('click', showRevisionDetails);
+$('#revision-close').addEventListener('click', () => $('#revision-dialog').close());
+$('#supplement-cancel').addEventListener('click', () => {
+  if (state.busy) return;
+  state.drafts = [];
+  $('#supplement-error').textContent = '';
+  render();
+});
+$('#supplement-submit').addEventListener('click', submitSupplement);
+$('#supplement-fields').addEventListener('input', (event) => {
+  const input = event.target.closest('[data-draft-text]');
+  if (input) state.drafts[Number(input.dataset.draftText)].text = input.value;
+});
+$('#supplement-fields').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-remove-draft]');
+  if (button) removeDraft(Number(button.dataset.removeDraft));
+});
+$('#review-list').addEventListener('click', (event) => {
+  const card = event.target.closest('[data-issue-index]');
+  if (card) openSupplement(Number(card.dataset.issueIndex));
+});
+$('#review-list').addEventListener('keydown', (event) => {
+  const card = event.target.closest('[data-issue-index]');
+  if (card && (event.key === 'Enter' || event.key === ' ')) {
+    event.preventDefault();
+    openSupplement(Number(card.dataset.issueIndex));
+  }
+});
+
 $('#run-button').addEventListener('click', runQuote);
 $('#error-dismiss').addEventListener('click', () => {
   $('#error-state').hidden = true;
-  clearRun();
+  if (!state.result) $('#start').hidden = false;
 });
 $('#line-rows').addEventListener('click', (event) => {
   const button = event.target.closest('.line-row');
@@ -336,7 +542,8 @@ $('#line-rows').addEventListener('click', (event) => {
 });
 
 function quantities(line) {
-  return line.evidence.filter(row => row.facts.qty != null);
+  const confirmed = line.evidence.filter(row => row.supplement && row.facts.qty != null);
+  return confirmed.length ? confirmed.slice(-1) : line.evidence.filter(row => row.facts.qty != null);
 }
 
 function quantityLabel(line) {
@@ -385,7 +592,7 @@ function showInputs() {
   $('#mode-note').classList.toggle('remote',remote);
   $('#files').replaceChildren(...state.files.map((file,i)=>{
     const btn=document.createElement('button');btn.type='button';btn.textContent=file.name+' ×';
-    btn.onclick=()=>{ state.files.splice(i,1);clearRun(); };return btn;
+    btn.onclick=()=>{ state.files.splice(i,1);markDirty();showInputs(); };return btn;
   }));
 }
 
@@ -398,14 +605,16 @@ function readUpload(file) {
   });
 }
 async function editFiles(load) {
-  clearRun();setBusy(true);
+  markDirty();setBusy(true);
   try {await load();} catch(error) {toast(error.message);}
   finally {$('#attachments').value='';showInputs();setBusy(false);}
 }
 $('#attachments').onchange=()=>editFiles(async()=>{
   const list=[...$('#attachments').files];
-  if(list.length+state.files.length>6 || list.reduce((n,f)=>n+f.size,0)+state.files.reduce((n,f)=>n+f.data.length*.75,0)>8388608) throw Error('Max 6 files / 8 MiB');
-  state.files.push(...await Promise.all(list.map(readUpload)));
+  const uploads=await Promise.all(list.map(readUpload));
+  const merged=new Map([...state.files,...uploads].map(file=>[file.name,file]));
+  if(merged.size>6 || [...merged.values()].reduce((n,f)=>n+f.data.length*.75,0)>8388608) throw Error('Max 6 files / 8 MiB');
+  state.files=[...merged.values()];
 });
 $$('[data-example]').forEach(btn=>btn.onclick=()=>editFiles(async()=>{
   const response=await fetch('/api/examples/'+btn.dataset.example);
@@ -413,8 +622,13 @@ $$('[data-example]').forEach(btn=>btn.onclick=()=>editFiles(async()=>{
   const sample=await response.json();state.files=sample.files;$('#message').value=sample.message;
 }));
 $('#reset').onclick=()=>{state.files=[];$('#message').value='';$('#review-only').checked=false;clearRun();setBusy(false);};
-$('#message').oninput=clearRun;
-$('#review-only').onchange=()=>{clearRun();setBusy(false);};
+$('#message').oninput=markDirty;
+$('#review-only').onchange=()=>{markDirty();setBusy(false);};
+function markDirty() {
+  state.dirty = true;
+  $('#error-state').hidden = true;
+  if (!state.result) $('#start').hidden = false;
+}
 function clearRun() {
   state.result = null;
   if (state.pdfUrl) URL.revokeObjectURL(state.pdfUrl);
@@ -422,6 +636,11 @@ function clearRun() {
   $('#pdf-preview').removeAttribute('src');
   $('#quote-content').hidden = true;
   $('#error-state').hidden = true;
+  state.drafts = [];
+  $('#supplement-editor').hidden = true;
+  $('#supplement-error').textContent = '';
+  $('#completed-items').hidden = true;
+  if ($('#revision-dialog').open) $('#revision-dialog').close();
   $('#start').hidden = false;
   showInputs();
 }
@@ -452,7 +671,7 @@ function renderSummary(report, priced, held) {
     }
   };
 }
-$$('input[name="mode"]').forEach(input => input.addEventListener('change',clearRun));
+$$('input[name="mode"]').forEach(input => input.addEventListener('change',()=>{markDirty();showInputs();}));
 $$('[data-tab]').forEach(button=>button.addEventListener('click',()=>selectTab(button.dataset.tab)));
 $('#language-toggle').addEventListener('click', () => {
   const activeTab = $('[data-tab][aria-selected="true"]')?.dataset.tab || 'review';

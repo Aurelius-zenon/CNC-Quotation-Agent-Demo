@@ -76,7 +76,7 @@ def record_call(provider: str, model: str, endpoint: str, elapsed_ms: int,
     return entry
 
 
-def infer_bedrock(text: str, *, prompt=SYSTEM_PROMPT, max_tokens=512):
+def infer_bedrock(text: str, *, prompt=SYSTEM_PROMPT, max_tokens=512, messages=None):
     model = os.environ.get("BEDROCK_MODEL_ID")
     if not model:
         raise ValueError("BEDROCK_MODEL_ID is not set")
@@ -90,7 +90,14 @@ def infer_bedrock(text: str, *, prompt=SYSTEM_PROMPT, max_tokens=512):
     response = client.converse(
         modelId=model,
         system=[{"text": prompt}],
-        messages=[{"role": "user", "content": [{"text": text}]}],
+        messages=(
+            [
+                {"role": item["role"], "content": [{"text": item["content"]}]}
+                for item in messages
+            ]
+            if messages is not None
+            else [{"role": "user", "content": [{"text": text}]}]
+        ),
         inferenceConfig={"maxTokens": max_tokens},
     )
     elapsed_ms = round((perf_counter() - start) * 1000)
@@ -108,7 +115,7 @@ def infer_bedrock(text: str, *, prompt=SYSTEM_PROMPT, max_tokens=512):
     return facts, usage
 
 
-def infer_qwen(text: str, *, prompt=SYSTEM_PROMPT, max_tokens=512):
+def infer_qwen(text: str, *, prompt=SYSTEM_PROMPT, max_tokens=512, messages=None):
     key = os.environ.get("DASHSCOPE_API_KEY") or os.environ.get("QWEN_API_KEY")
     if not key:
         raise ValueError("DASHSCOPE_API_KEY is not set")
@@ -125,10 +132,11 @@ def infer_qwen(text: str, *, prompt=SYSTEM_PROMPT, max_tokens=512):
     start = perf_counter()
     resp = client.chat.completions.create(
         model=QWEN_MODEL,
-        messages=[
-            {"role": "system", "content": prompt},
-            {"role": "user", "content": text},
-        ],
+        messages=[{"role": "system", "content": prompt}] + (
+            messages
+            if messages is not None
+            else [{"role": "user", "content": text}]
+        ),
         max_tokens=max_tokens,
         temperature=0,
     )
@@ -167,11 +175,24 @@ Require explicit part ID and evidence containing all copied fields. If no parts,
 return {"parts":[]}. No markdown.'''
 
 
-def infer_manufacturing(text: str, mode: str):
+def infer_manufacturing(text: str, mode: str, *, messages=None):
     fn = PROVIDERS.get(mode)
     if fn is None:
         raise ValueError(f"Unknown inference mode: {mode}")
-    return fn(text, prompt=MANUFACTURING_PROMPT, max_tokens=4096)
+    prompt = MANUFACTURING_PROMPT
+    if messages is not None:
+        prompt = (
+            "Follow-up extraction task. The final user message is the ONLY source "
+            "text to extract. Earlier messages are context only, never extraction "
+            "sources: do not return their parts or values, even when those parts are "
+            "absent from the final user message. Copy every evidence passage verbatim "
+            "from the final user message. Do not enrich output from context: each "
+            "part object may contain only part, evidence, and fields explicitly "
+            "written in the final user message. If only a part ID and qty occur, "
+            "return only part, evidence and qty. Never add material, tol, mass, "
+            "cycle or finish unless that field is explicitly written there.\n"
+        ) + MANUFACTURING_PROMPT
+    return fn(text, prompt=prompt, max_tokens=4096, messages=messages)
 
 
 def infer_email(text: str, mode: str):

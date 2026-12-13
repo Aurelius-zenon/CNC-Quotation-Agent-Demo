@@ -6,7 +6,7 @@ from decimal import Decimal
 from . import llm
 from .inputs import FIELDS, normalize
 
-_ID = r"\b(?!RFQ-)[A-Z][A-Z0-9]*-\d+[A-Z0-9-]*\b"
+_ID = r"(?<![A-Z0-9_-])(?!RFQ-)\b([A-Z][A-Z0-9]*-\d+[A-Z0-9-]*)(?![A-Z0-9_-])"
 _LABEL = r"(?:\bpart\s*(?:number|no\.?|#)|料号|零件号)\s*[:：#]?\s*([\w-]+)"
 _COUNT = r"(?<![\w.+-])(?:\d{1,3}(?:,\d{3})+|\d+)(?!\w|[.,]\d)"
 _NUM = r"(?<![\w.+-])\d+(?:\.\d+)?"
@@ -170,7 +170,7 @@ def _offline(text, name):
     return rows
 
 
-def _model_rows(text, name, data):
+def _model_rows(text, name, data, *, supplement=False):
     if (
         not isinstance(data, dict)
         or set(data) != {"parts"}
@@ -204,14 +204,22 @@ def _model_rows(text, name, data):
         ):
             raise ValueError("Unverified part evidence")
         cursor = start + len(evidence)
-        for key, value in raw.items():
+        for key, value in list(raw.items()):
             if not re.search(
                 rf"(?<![\w.+-]){re.escape(value)}(?![\w-]|[.,]\d)", evidence
             ):
+                if key == "part":
+                    raise ValueError("Unverified part evidence")
+                if supplement:
+                    raw.pop(key)
+                    continue
                 raise ValueError(f"Unverified {key} evidence")
             if key in _UNITS and not re.fullmatch(
                 r"(?:±|\+/-)?\s*\d+(?:\.\d+)?\s*" + _UNITS[key], value, re.IGNORECASE
             ):
+                if supplement:
+                    raw.pop(key)
+                    continue
                 raise ValueError(f"Unverified {key} units")
             if key == "qty" and (
                 not re.fullmatch(_COUNT, value)
@@ -221,6 +229,9 @@ def _model_rows(text, name, data):
                     re.IGNORECASE,
                 )
             ):
+                if supplement:
+                    raw.pop(key)
+                    continue
                 raise ValueError("Unverified quantity")
         rows.append(_row(name, start, evidence, raw))
     if known - {r["facts"]["part"] for r in rows}:
@@ -229,7 +240,12 @@ def _model_rows(text, name, data):
 
 
 def text_document(
-    text: str, name: str, mode: str, *, instruction: bool = False
+    text: str,
+    name: str,
+    mode: str,
+    *,
+    instruction: bool = False,
+    messages=None,
 ) -> dict:
     ids = set(re.findall(r"RFQ-\d+-\d+", text))
     if len(ids) > 1:
@@ -239,9 +255,9 @@ def text_document(
     if mode == "offline":
         rows = _offline(text, name)
     else:
-        data, event = llm.infer_manufacturing(text, mode)
+        data, event = llm.infer_manufacturing(text, mode, messages=messages)
         usage.append(event)
-        rows = _model_rows(text, name, data)
+        rows = _model_rows(text, name, data, supplement=messages is not None)
     return {
         "rfq": next(iter(ids), None),
         "customer": customer[1].strip() if customer else None,

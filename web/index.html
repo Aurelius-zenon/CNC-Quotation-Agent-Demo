@@ -23,15 +23,17 @@
   </header>
 
   <main>
-    <div class="welcome"><div><h1>CNC Quotation Agent</h1><p id="guide"></p></div></div>
+    <div class="welcome"><div><h1 tabindex="0" aria-describedby="guide">CNC Quotation Agent</h1><p id="guide"></p></div></div>
     <section class="workspace" aria-label="Quotation workspace">
       <section class="control-panel"><h2 class="step"><b>01</b><span id="choose-title"></span></h2>
         <div class="editor">
           <label for="message" id="message-label">RFQ message</label>
           <textarea id="message" rows="5"></textarea>
-          <label for="attachments" id="attachment-label">Attach files</label>
-          <input id="attachments" type="file" multiple accept=".txt,.eml,.csv,.xlsx,.pptx,.pdf" aria-describedby="formats">
-          <small id="formats">TXT · EML · CSV · XLSX · PPTX · PDF</small>
+          <div class="attachment-field">
+            <label for="attachments" id="attachment-label">Attach files</label>
+            <input id="attachments" type="file" multiple accept=".txt,.eml,.csv,.xlsx,.pptx,.pdf" aria-describedby="formats">
+            <small id="formats">TXT · EML · CSV · XLSX · PPTX · PDF</small>
+          </div>
           <div id="files" aria-live="polite"></div>
         </div>
         <div class="examples"><span id="example-label">Load example</span>
@@ -48,8 +50,8 @@
             <label><input type="radio" name="mode" value="qwen"><span>Qwen</span></label>
             <label><input type="radio" name="mode" value="bedrock"><span>Bedrock</span></label>
           </div>
+          <p class="mode-note" id="mode-note" aria-live="polite"></p>
         </div>
-        <p class="mode-note" id="mode-note" aria-live="polite"></p>
         <div class="options"><label><input type="checkbox" id="review-only"> <span id="review-label">Review only</span></label>
           <button type="button" id="reset">Reset</button>
         </div>
@@ -61,7 +63,7 @@
       </section>
 
       <div class="results-panel" id="results-panel" aria-busy="false">
-        <div id="start"><strong id="start-title"></strong><p id="start-note"></p></div>
+        <div id="start"><strong id="start-title" tabindex="0" aria-describedby="start-note"></strong><p id="start-note"></p></div>
         <div class="loading-state" id="loading-state" hidden>
           <div class="loader-drawing" aria-hidden="true"><span></span><span></span><span></span></div>
           <p>RECONCILING EVIDENCE</p><small>Nothing is priced until the record is coherent.</small>
@@ -73,6 +75,12 @@
         </div>
 
         <div class="quote-content" id="quote-content" hidden>
+          <nav class="revision-nav" aria-label="Analysis versions">
+            <button type="button" id="revision-prev" aria-label="Previous analysis version">←</button>
+            <strong id="revision-label">R1 / R1</strong>
+            <button type="button" id="revision-next" aria-label="Next analysis version">→</button>
+            <button type="button" id="revision-details">Details</button>
+          </nav>
           <section class="quote-summary">
             <div class="quote-identity"><p id="quote-rfq">RFQ</p><h2 id="quote-customer">Customer</h2><span id="quote-number">Quote</span></div>
             <div class="quote-amount"><span>PRICED SUBTOTAL</span><strong id="quote-subtotal">—</strong><small>MYR · held lines excluded</small></div>
@@ -92,7 +100,7 @@
             <section><h2 class="step"><b>03</b><span id="action-title"></span></h2><div id="actions"></div></section>
           </div>
           <section class="lines-section">
-            <div class="section-heading"><div><span>03 / CANONICAL BOM</span><h2>Quotation lines</h2></div><p>Select a line to inspect its cost and evidence.</p></div>
+            <div class="section-heading"><div><span>03 / CANONICAL BOM</span><h2 tabindex="0" aria-describedby="lines-hint">Quotation lines</h2></div><p id="lines-hint">Select a line to inspect its cost and evidence.</p></div>
             <div class="split"><div class="line-table" role="group" aria-label="Quotation lines">
               <div class="line-head" aria-hidden="true"><span>LINE / PART</span><span>SPECIFICATION</span><span>QTY</span><span>UNIT COST</span><span>NET UNIT</span><span>TOTAL / MYR</span><span></span></div>
               <div id="line-rows"></div></div>
@@ -107,7 +115,19 @@
               <button role="tab" id="tab-pdf" aria-controls="panel-pdf" aria-selected="false" data-tab="pdf">Quote PDF</button>
               <button role="tab" id="tab-trace" aria-controls="panel-trace" aria-selected="false" data-tab="trace">Model trace <span id="trace-count">0</span></button>
             </div>
-            <div class="document-panel" id="panel-review" role="tabpanel" aria-labelledby="tab-review"><div id="review-list" class="review-list"></div></div>
+            <div class="document-panel" id="panel-review" role="tabpanel" aria-labelledby="tab-review">
+              <section id="supplement-editor" class="supplement-editor" hidden>
+                <h3 id="supplement-title">Batch supplemental evidence</h3>
+                <div id="supplement-fields"></div>
+                <p id="supplement-error" class="supplement-error" role="alert"></p>
+                <div class="supplement-actions"><button type="button" id="supplement-cancel">Cancel</button><button type="button" id="supplement-submit">Continue analysis</button></div>
+              </section>
+              <div id="review-list" class="review-list"></div>
+              <section id="completed-items" class="completed-items" hidden>
+                <div class="completed-heading"><h3>Completed</h3><span id="completed-count">0</span></div>
+                <div id="completed-list" class="review-list completed-list"></div>
+              </section>
+            </div>
             <div class="document-panel" id="panel-reply" role="tabpanel" aria-labelledby="tab-reply" hidden>
               <div class="artifact-toolbar"><span>TXT / CUSTOMER-READY DRAFT</span><button type="button" id="copy-reply">Copy draft</button></div><pre id="reply-draft"></pre>
             </div>
@@ -122,6 +142,10 @@
 
     <footer><span>TOLERANCE / EVIDENCE BEFORE ESTIMATES</span><span>SET-1 · MARGIN-1 · VOL-1 · MONEY-1</span><span>FOR REVIEW ONLY — NOT AN APPROVED OFFER</span></footer>
   </main>
+  <dialog id="revision-dialog" class="revision-dialog">
+    <div class="dialog-heading"><h2 id="revision-dialog-title">Analysis version</h2><button type="button" id="revision-close" aria-label="Close details">×</button></div>
+    <ol id="conversation-history" class="conversation-history"></ol>
+  </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="/app.js" defer></script>
 </body>

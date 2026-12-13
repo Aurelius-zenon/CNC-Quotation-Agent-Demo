@@ -67,6 +67,12 @@ def test_attachment_cannot_authorize():
     assert doc["rows"][0]["facts"] == {"part": "BRK-123"}
 
 
+def test_chinese_supplement_without_word_boundary():
+    assert text_intake.classify("CVR-310确认800") == "CREATE_QUOTE"
+    doc = text_intake.text_document("CVR-310\n数量: 800", "supplement", "offline")
+    assert doc["rows"][0]["facts"]["qty"] == 800
+
+
 @pytest.mark.parametrize("provider", ["qwen", "bedrock"])
 def test_model_candidates(monkeypatch, provider):
     text = "Fabrikam needs 300 pieces of Z9 made from PEEK, 1 kg per piece."
@@ -94,6 +100,58 @@ def test_model_candidates(monkeypatch, provider):
         "qty": 300,
         "mass": 1,
     }
+
+
+@pytest.mark.parametrize("provider", ["qwen", "bedrock"])
+def test_model_supplement_receives_conversation(monkeypatch, provider):
+    text = "CVR-310\nqty: 800"
+    messages = [
+        {"role": "user", "content": "Initial RFQ"},
+        {"role": "assistant", "content": '{"lines":[]}'},
+        {"role": "user", "content": text},
+    ]
+    captured = {}
+
+    def fake(source, **kwargs):
+        captured.update(source=source, **kwargs)
+        return {
+            "parts": [{"part": "CVR-310", "qty": "800", "evidence": text}]
+        }, {"provider": provider}
+
+    monkeypatch.setitem(llm.PROVIDERS, provider, fake)
+    doc = text_intake.text_document(
+        text, "supplement", provider, messages=messages
+    )
+    assert captured["source"] == text
+    assert captured["messages"] == messages
+    assert "final user message" in captured["prompt"].lower()
+    assert "earlier messages are context only" in captured["prompt"].lower()
+    assert "do not enrich" in captured["prompt"].lower()
+    assert doc["rows"][0]["facts"]["qty"] == 800
+
+
+def test_model_supplement_discards_context_enrichment(monkeypatch):
+    text = "CVR-310\nqty: 800"
+    monkeypatch.setitem(
+        llm.PROVIDERS,
+        "qwen",
+        lambda *a, **kw: ({
+            "parts": [{
+                "part": "CVR-310",
+                "evidence": text,
+                "qty": "800",
+                "material": "AL6061",
+                "tol": "+/-0.05 mm",
+            }]
+        }, {}),
+    )
+    doc = text_intake.text_document(
+        text,
+        "supplement",
+        "qwen",
+        messages=[{"role": "user", "content": text}],
+    )
+    assert doc["rows"][0]["facts"] == {"part": "CVR-310", "qty": D(800)}
 
 
 @pytest.mark.parametrize(
