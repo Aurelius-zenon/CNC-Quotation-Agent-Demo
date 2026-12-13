@@ -15,13 +15,13 @@ import uuid
 from src.env import load_dotenv
 
 HEALTH_PATHS = ("/healthz", "/ping", "/api/status", "/")
-HELP = "Paste CNC part specifications to draft a quote, or ask for a review only. For examples send A (email), B (tables), C (all documents) or D (drawing)."
+HELP = "Paste CNC part specifications to draft a quote, or ask for a review only. For examples send A (email), B (tables), C (all documents), D (drawing), E (clean email) or F (complete drawing)."
 
 
 def case_of(text):
     # Only explicit, self-contained commands may load bundled data.
     match = re.fullmatch(
-        r"(?:please\s+)?(?:(?:generate|prepare|run|show|load)\s+)?(?:a\s+quote\s+for\s+)?(?:case|sample|example|示例)\s*([A-D])[.!。]?|([A-D])",
+        r"(?:please\s+)?(?:(?:generate|prepare|run|show|load)\s+)?(?:a\s+quote\s+for\s+)?(?:case|sample|example|示例)\s*([A-F])[.!。]?|([A-F])",
         text.strip(),
         re.IGNORECASE,
     )

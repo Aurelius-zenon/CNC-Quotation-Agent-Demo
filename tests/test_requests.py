@@ -87,6 +87,32 @@ def test_examples_are_editable():
     asyncio.run(check())
 
 
+@pytest.mark.parametrize(
+    "case,subtotal,lines",
+    [("E", "43640.00", 2), ("F", "13425.00", 1)],
+)
+def test_extra_packaged_cases(case, subtotal, lines):
+    result = webapp.quote({"mode": "offline", "case": case})
+    report = result["review"]
+    assert report["subtotal"] == subtotal
+    assert len(report["lines"]) == lines
+    assert result["pdf"] and result["reply"]
+
+
+def test_extra_examples_and_chat_commands():
+    async def check():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=webapp.app), base_url="http://test"
+        ) as client:
+            for case in ("E", "F"):
+                data = (await client.get(f"/api/examples/{case}")).json()
+                assert data["files"] or data["message"]
+
+    asyncio.run(check())
+    assert aliyun_server.case_of("E") == "E"
+    assert aliyun_server.case_of("Please generate a quote for case F") == "F"
+
+
 def test_chat_real_text(monkeypatch):
     monkeypatch.setattr(runtime, "RUNTIME_MODE", "offline")
 

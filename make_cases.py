@@ -42,7 +42,7 @@ def email_clean():
 
 # --- Case F: complete single-part drawing (prices; contrasts with case D) ---
 def drawing_complete():
-    pdf = Canvas(str(OUT / "drawing_BRK-900_RevA.pdf"), pagesize=A4)
+    pdf = Canvas(str(OUT / "drawing_BRK-900_RevA.pdf"), pagesize=A4, invariant=1)
     pdf.setTitle("Metropolitan Mfg Sdn Bhd - Drawing spec sheet")
     pdf.setFont("Helvetica-Bold", 19)
     pdf.drawString(36, 783, "Metropolitan Mfg Sdn Bhd - Drawing spec sheet")
@@ -109,7 +109,7 @@ def eml_single():
     msg["From"] = "Lee Wei <buyer@metropolitan-mfg.test>"
     msg["To"] = "sales@example-cnc-shop.test"
     msg["Date"] = "6 Dec 2026 09:30 (UTC+8)"
-    msg["Subject"] = "RFQ-2026-207 - BRK-200 mounting brackets"
+    msg["Subject"] = "RFQ-2026-207 - Mounting brackets quote"
     msg.set_content(EML_BODY)
     (OUT / "rfq_single.eml").write_bytes(bytes(msg))
 

@@ -114,7 +114,7 @@ main > footer { max-width: 1600px; margin: 0 auto; padding: 20px 3.5vw 30px; dis
 .step {display:flex;align-items:center;gap:.75rem;font-size:1.08rem;letter-spacing:-.015em}
 .step b {font:600 .78rem var(--mono);color:var(--signal-dark);background:var(--mint);border-radius:.35rem;padding:.32rem .42rem}
 .control-panel {background:white;display:grid;grid-template-columns:1fr auto;gap:1rem;padding:1.35rem 1.6rem;border:1px solid var(--paper-line);border-radius:.85rem}
-.case-list {grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem}
+.case-list {grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem}
 .case-option {padding:.85rem;border:1px solid var(--paper-line);gap:.75rem;position:relative}
 .case-copy small {display:block;color:var(--muted-dark);margin-top:.15rem;font-size:.77rem}
 .case-copy strong{font-size:.92rem}

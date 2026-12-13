@@ -65,8 +65,9 @@ POST /api/quote {"case":"C","mode":"offline"} then {"session_id":"...","suppleme
 ```
 
 Expected numbers: A and B give `74679.00`; all four files give `24329.00` with
-CVR-310 held; the drawing alone returns no subtotal; confirming 800 pieces at
-CVR-310 raises the revision-2 subtotal to `65993.00`.
+CVR-310 held; the drawing alone returns no subtotal; E gives `43640.00`; F gives
+`13425.00` with one engineering review for the clear-anodise finish; confirming
+800 pieces at CVR-310 raises the revision-2 subtotal to `65993.00`.
 
 ## If the gateway returns 504 / 路由超时
 

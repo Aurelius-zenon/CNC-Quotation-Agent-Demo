@@ -72,7 +72,7 @@ python -m venv .venv
 也可以直接运行 `python -m uvicorn src.webapp:app --host 127.0.0.1 --port 8080 --lifespan off`。
 
 打开 `http://localhost:8080`。可以直接输入一段自由文本、上传 TXT / EML / CSV /
-XLSX / PPTX / 数字版 PDF，或加载 A–D 示例。价格、冲突和审批状态常显；辅助说明
+XLSX / PPTX / 数字版 PDF，或加载 A–F 示例（E 为干净复购邮件，F 为可定价的完整图纸）。价格、冲突和审批状态常显；辅助说明
 在鼠标悬停对应标题时出现。
 
 展开任一零件行可查看确定性成本构成与来源证据；异常队列、客户回复、生成的 PDF

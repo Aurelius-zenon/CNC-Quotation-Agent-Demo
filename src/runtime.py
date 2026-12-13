@@ -15,8 +15,17 @@ FILES = (
     "part_list.xlsx",
     "part_spec.pptx",
     "drawing_CVR-310_RevB.pdf",
+    "cases/email_clean.txt",
+    "cases/drawing_BRK-900_RevA.pdf",
 )
-CASES = {"A": FILES[:1], "B": FILES[1:3], "C": FILES, "D": FILES[-1:]}
+CASES = {
+    "A": FILES[:1],
+    "B": FILES[1:3],
+    "C": FILES[:4],
+    "D": FILES[3:4],
+    "E": FILES[4:5],
+    "F": FILES[5:6],
+}
 RUNTIME_MODE = os.environ.get("RUNTIME_MODE", "bedrock")
 
 
@@ -32,7 +41,7 @@ def example(case):
         else:
             files.append(
                 {
-                    "name": name,
+                    "name": Path(name).name,
                     "data": base64.b64encode(path.read_bytes()).decode("ascii"),
                 }
             )
@@ -54,7 +63,7 @@ def packaged(payload, mode):
         or not isinstance(payload["case"], str)
         or payload["case"] not in CASES
     ):
-        raise ValueError("Expected one case A-D")
+        raise ValueError("Expected one case A-F")
     files = [ROOT / "samples" / name for name in CASES[payload["case"]]]
     with TemporaryDirectory() as directory:
         out = Path(directory)

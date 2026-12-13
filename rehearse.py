@@ -62,7 +62,7 @@ def execute(mode, case, out):
     rendered = json.dumps(evidence, indent=2, default=str)
     (out / "execution.json").write_text(rendered, encoding="utf8")
     print(out, rendered)
-    if len(usage) != int(mode != "offline" and case in ("A", "C")):
+    if len(usage) != int(mode != "offline" and case in ("A", "C", "E")):
         raise ValueError(
             "Unexpected model call count. Do not use this run for acceptance."
         )

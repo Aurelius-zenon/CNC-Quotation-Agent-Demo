@@ -38,6 +38,8 @@ CODE = [
             "part_list.xlsx",
             "part_spec.pptx",
             "drawing_CVR-310_RevB.pdf",
+            "cases/email_clean.txt",
+            "cases/drawing_BRK-900_RevA.pdf",
         )
     ],
     *[f"web/{name}" for name in ("index.html", "styles.css", "app.js", "favicon.svg")],

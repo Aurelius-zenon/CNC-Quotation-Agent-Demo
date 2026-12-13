@@ -78,7 +78,7 @@ Start the local evidence-first review workbench:
 .\.venv\Scripts\python.exe server.py
 ```
 
-Open `http://localhost:8080`. Select evidence set A–D and run offline or, when `DASHSCOPE_API_KEY` is configured, real Qwen extraction. Expand any part line to inspect its deterministic cost build and source evidence. The workbench also renders the exception queue, customer reply, generated PDF and model-call trace. A review item can be added to a supplement batch; reanalysis produces the next revision and marks cleared issues as completed at that revision. The header keeps `R1 / R2` navigation and a details dialog shows the request and supplement history. It calls the same `src.main.run` pipeline as the CLI; no pricing logic lives in the browser. The original AgentCore `/ping` and `/invocations` routes remain available.
+Open `http://localhost:8080`. Select evidence set A–F and run offline or, when `DASHSCOPE_API_KEY` is configured, real Qwen extraction. E is a clean repeat-order email; F is a complete single-part drawing that prices, in contrast to D. Expand any part line to inspect its deterministic cost build and source evidence. The workbench also renders the exception queue, customer reply, generated PDF and model-call trace. A review item can be added to a supplement batch; reanalysis produces the next revision and marks cleared issues as completed at that revision. The header keeps `R1 / R2` navigation and a details dialog shows the request and supplement history. It calls the same `src.main.run` pipeline as the CLI; no pricing logic lives in the browser. The original AgentCore `/ping` and `/invocations` routes remain available.
 
 ## Live Bedrock acceptance
 
