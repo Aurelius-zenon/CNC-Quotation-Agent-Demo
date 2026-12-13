@@ -40,6 +40,61 @@ def test_agent(monkeypatch):
     asyncio.run(check())
 
 
+def test_invocation_error_details(monkeypatch):
+    """Config/dependency errors must surface a diagnosable detail, not be
+    redacted to a bare type name (regression for the AgentCore ImportError)."""
+    import asyncio
+
+    import httpx
+
+    import aliyun_server
+    from src import runtime
+
+    async def check():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=aliyun_server.app),
+            base_url="http://test",
+        ) as client:
+            monkeypatch.setattr(
+                runtime,
+                "handle",
+                lambda payload: (_ for _ in ()).throw(
+                    ValueError("boto3 package is required for bedrock mode")
+                ),
+            )
+            r = await client.post("/invocations", json={"message": "x"})
+            assert r.status_code == 400
+            body = r.json()
+            assert body["status"] == "BLOCKED"
+            assert body["error"] == "ValueError"
+            assert "boto3" in body["detail"]
+
+            monkeypatch.setattr(
+                runtime,
+                "handle",
+                lambda payload: (_ for _ in ()).throw(
+                    ImportError("No module named 'openai'")
+                ),
+            )
+            r = await client.post("/invocations", json={"message": "x"})
+            body = r.json()
+            assert body["error"] == "ImportError"
+            assert "openai" in body["detail"]
+
+            # Unsafe errors stay fully redacted (no detail leakage).
+            monkeypatch.setattr(
+                runtime,
+                "handle",
+                lambda payload: (_ for _ in ()).throw(RuntimeError("secret-token")),
+            )
+            r = await client.post("/invocations", json={"message": "x"})
+            body = r.json()
+            assert body["error"] == "RuntimeError"
+            assert "detail" not in body
+
+    asyncio.run(check())
+
+
 def test_clear_review(monkeypatch):
     import aliyun_server
     from src import runtime

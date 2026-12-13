@@ -186,8 +186,11 @@ async def app(scope, receive, send):
                 break
         try:
             result = await asyncio.to_thread(runtime.handle, json.loads(raw))
-        except ValueError as exc:
-            return await respond(400, {"status": "BLOCKED", "error": str(exc)})
+        except (ValueError, ImportError, ModuleNotFoundError, KeyError) as exc:
+            body = {"status": "BLOCKED", "error": type(exc).__name__}
+            if str(exc):
+                body["detail"] = str(exc)[:200]
+            return await respond(400 if isinstance(exc, ValueError) else 502, body)
         except Exception as exc:  # noqa: BLE001 - don't expose provider errors to clients
             print("Quotation failed:", type(exc).__name__, flush=True)
             return await respond(
@@ -286,8 +289,12 @@ async def app(scope, receive, send):
     try:
         answer = await asyncio.to_thread(chat_answer, text, files)
     except Exception as exc:  # noqa: BLE001 - avoid returning customer data
-        print("Quotation failed:", type(exc).__name__, flush=True)
-        error = f"Request blocked ({type(exc).__name__}). Check the document format, evidence and provider configuration."
+        print("Quotation failed:", type(exc).__name__, str(exc), flush=True)
+        detail = ""
+        if isinstance(exc, (ValueError, ImportError, ModuleNotFoundError, KeyError)):
+            detail = str(exc)[:160]
+        suffix = f" ({detail})" if detail else ""
+        error = f"Request blocked ({type(exc).__name__}{suffix}). Check the document format, evidence and provider configuration."
         answer = error
 
     message = {"role": "assistant", "content": answer}
@@ -313,7 +320,12 @@ if __name__ == "__main__":
     from src import runtime
 
     load_dotenv()
-    runtime.RUNTIME_MODE = os.getenv("RUNTIME_MODE", "qwen")
+    # Default to qwen when a DashScope key is configured, otherwise fall back to
+    # offline so an unconfigured deployment still answers (and never defaults to
+    # bedrock, whose boto3 dependency is intentionally not bundled here).
+    runtime.RUNTIME_MODE = os.getenv(
+        "RUNTIME_MODE", "qwen" if os.getenv("DASHSCOPE_API_KEY") else "offline"
+    )
     os.environ.setdefault(
         "LLM_LOG_DIR", os.path.join(tempfile.gettempdir(), "quotation-logs")
     )

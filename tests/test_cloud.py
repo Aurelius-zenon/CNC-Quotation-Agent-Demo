@@ -13,6 +13,9 @@ EMAIL = Path("samples/rfq_email.txt")
 def fake(monkeypatch):
     monkeypatch.setenv("AWS_REGION", "ap-southeast-1")
     monkeypatch.setenv("BEDROCK_MODEL_ID", "example")
+    # This fixture exercises the bedrock path; pin it explicitly rather than
+    # relying on the module default (which is offline for safe deployment).
+    monkeypatch.setattr("src.runtime.RUNTIME_MODE", "bedrock")
     client = Mock()
     monkeypatch.setattr("boto3.client", lambda *a, **kw: client)
     facts = {

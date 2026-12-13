@@ -83,7 +83,10 @@ def infer_bedrock(text: str, *, prompt=SYSTEM_PROMPT, max_tokens=512, messages=N
     region = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION")
     if not region:
         raise ValueError("AWS_REGION is not set")
-    import boto3
+    try:
+        import boto3
+    except ImportError as exc:  # pragma: no cover - depends on host image
+        raise ValueError("boto3 package is required for bedrock mode") from exc
 
     client = boto3.client("bedrock-runtime", region_name=region)
     start = perf_counter()

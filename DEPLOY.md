@@ -44,7 +44,7 @@ Health check path: `/healthz` (aliyun_server.py) or `/ping` (app.py).
 |---|---|---|
 | `DASHSCOPE_API_KEY` | yes for `qwen` mode | Alibaba Cloud DashScope key |
 | `QWEN_MODEL_ID` | no | Defaults to `qwen-plus` |
-| `RUNTIME_MODE` | no | `qwen` (default) or `bedrock` |
+| `RUNTIME_MODE` | no | `qwen` when `DASHSCOPE_API_KEY` is set, otherwise `offline`. Set explicitly to override (`qwen`, `bedrock`, `offline`). Never defaults to `bedrock` because `boto3` is intentionally not bundled. |
 | `QWEN_TIMEOUT` | no | Model call timeout in seconds, defaults to `30` |
 | `PORT` | no | Defaults to `8080` |
 
@@ -81,6 +81,22 @@ The gateway only returns 504 when the container never answered. Check, in order:
 3. The chat request exceeded 60 s. `QWEN_TIMEOUT` defaults to 30 s and retries
    once, so a blocked egress surfaces as a 502 with the exception name instead
    of a silent 504. Streaming responses send a first byte immediately.
+
+## If the chat returns "Request blocked ..."
+
+The error now carries the cause in parentheses, e.g.
+`Request blocked (ValueError (boto3 package is required for bedrock mode))`.
+Common causes:
+
+- `boto3 package is required for bedrock mode` — `RUNTIME_MODE=bedrock` was set
+  but `boto3` is not installed (it is excluded from this package). On Aliyun use
+  `qwen` (set `DASHSCOPE_API_KEY`) or leave `RUNTIME_MODE` unset to fall back to
+  `offline`, which needs no provider.
+- `DASHSCOPE_API_KEY is not set` — `RUNTIME_MODE=qwen` without a key. Set the
+  key, or unset `RUNTIME_MODE` to use `offline`.
+- `No module named '<pkg>'` — the runtime image is missing a dependency. The
+  self-contained zip vendors all deps; the source-only zip requires
+  `pip install -r requirements.txt` to run first.
 
 ## Notes / 注意
 

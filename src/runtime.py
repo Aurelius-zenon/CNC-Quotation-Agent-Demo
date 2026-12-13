@@ -26,7 +26,7 @@ CASES = {
     "E": FILES[4:5],
     "F": FILES[5:6],
 }
-RUNTIME_MODE = os.environ.get("RUNTIME_MODE", "bedrock")
+RUNTIME_MODE = os.environ.get("RUNTIME_MODE", "offline")
 
 
 def example(case):
@@ -117,10 +117,17 @@ async def app(scope, receive, send):
                     body = await asyncio.to_thread(handle, json.loads(data))
                     status = 200
                 except Exception as exc:  # noqa: BLE001 - redact internal errors at HTTP boundary
-                    status, body = (
-                        400 if isinstance(exc, ValueError) else 500,
-                        {"status": "BLOCKED", "error": type(exc).__name__},
-                    )
+                    body = {"status": "BLOCKED", "error": type(exc).__name__}
+                    # Surface actionable detail for config/dependency errors only;
+                    # these messages never contain secrets. Anything else stays
+                    # fully redacted to its type name.
+                    if isinstance(
+                        exc, (ValueError, ImportError, ModuleNotFoundError, KeyError)
+                    ):
+                        detail = str(exc)
+                        if detail:
+                            body["detail"] = detail[:200]
+                    status = 400 if isinstance(exc, ValueError) else 500
                 break
     await send(
         {
