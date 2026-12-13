@@ -1,0 +1,189 @@
+TOLERANCE / 声画对齐锚点表  VOICE-OVER CUE SHEET
+================================================================
+用途：画面与旁白分开录制后的对齐依据。
+原则：按「画面锚点」对齐，不按绝对时间码对齐。
+      时间码只是预估，锚点是硬的。
+
+
+================================================================
+0. 推荐工作流（选一种）
+================================================================
+
+方案 A｜先录旁白，后配画面（最稳，推荐）
+  1. 先按本文件的时间预算，把 10 段旁白分别录成 10 个音频文件。
+  2. 剪辑时先铺音频轨，得到每段真实时长。
+  3. 戴耳机听音频，照着做屏幕操作并录屏（此时不录麦克风）。
+  4. 因为动作是跟着声音做的，天然同步，不需要再对。
+
+方案 B｜先录画面，后配旁白（需要本表）
+  1. 静音录屏，严格按「ANCHOR」列的时机操作。
+  2. 每个状态变化后停留 2 秒，不要立刻点下一个。
+  3. 按段把旁白贴到对应锚点上。
+  4. 段内偏差用「保持末帧」或 0.95–1.05 倍速修正。
+
+方案 C｜边操作边念（最简单，但重录成本最高）
+  不推荐：说错一句就要重来整段。
+
+
+================================================================
+1. 分段总表（10 段 / 9:00）
+================================================================
+段落  时间码        时长   画面状态锚点（此状态出现 = 该段旁白开始）
+S0    0:00-0:25    0:25   C 已选中、未运行、小计区域为空白
+S1    0:25-1:05    0:40   镜头停在标题与 Draft Only 面板
+S2    1:05-1:55    0:50   五阶段流程条可见
+S3    1:55-2:45    0:50   B 运行结束、结果页静止（不切云控制台）
+S4    2:45-4:20    1:35   按下 Run 的瞬间
+S5    4:20-5:50    1:30   小计刚从 74,679.00 变成 24,329.00
+S6    5:50-6:25    0:35   Review queue 中 CVR-310 已加入补充批次
+S7    6:25-7:20    0:55   切到 Review queue 标签
+S8    7:20-8:15    0:55   切到 Model trace 标签
+S9    8:15-9:00    0:45   回到报价顶部
+
+注：时间码与 docs/narration-bilingual.txt v3 一致，两份文件必须同步使用。
+    第 10 段为修订闭环（S6），是全片证明"这是 Agent 不是表单"的关键镜头。
+
+
+================================================================
+2. 句级锚点（按段）
+================================================================
+格式：
+  ID | 预估秒 | 该句开始时的画面锚点 | 首词 | 末词
+作用：音频切段后，把每个音频片段贴到它的锚点状态上。
+
+
+--- S4  DEMO A（A + Qwen） -------------------------------------
+A1 | 5  | 页面停在 C                                                  | Only      | email
+A2 | 6  | 点击 Run 后，加载动画出现                                  | Only the  | held
+A3 | 4  | 加载结束，小计显示 74,679.00                                | The held  | failure
+A4 | 4  | 第一行 BRK-100 展开，成本四行出现                           | Let me    | out loud
+A5 | 6  | 光标停在 Material 行                                        | Mounting  | seven twenty
+A6 | 4  | 光标停在 Machining 行                                       | Six       | twelve
+A7 | 3  | 光标停在 Finish 行                                          | Anodise   | one fifty
+A8 | 5  | 光标停在 Setup 行                                           | Setup of  | fifty cents
+A9 | 5  | 光标停在 Unit cost 行                                       | Unit cost | ringgit twenty
+A10| 7  | 指 21.20 与 net 26.85                                       | That      | calibrated
+A11| 9  | 指 SHF-220 行的 ±0.02                                       | The drive | eighty nine
+A12| 5  | 展开 SPC-050，出现 hold 原因                                | Line four | to follow
+A13| 10 | 指 TBC 与 —                                                | Setup is  | hold it
+A14| 9  | 展开 HSG-400，出现两条 hold                                 | Line five | standard rate
+A15| 5  | 指小计 74,679.00                                            | Subtotal  | seventy nine
+A16| 6  | 指两条挂起行                                                | Held      | estimated
+
+要点：A2 的旁白必须在「加载动画出现」时开始，不要在小计出现后才开始说，
+      否则 A15 复述小计时，画面已经翻页。
+
+--- S5  DEMO C（C + Qwen） -------------------------------------
+C1 | 5  | 点击 Run 后加载动画                                          | Now the   | attachment
+C2 | 3  | 小计变为 24,329.00                                          | Watch     | pump cover
+C3 | 4  | 指 CVR-310 行的 ON HOLD                                     | The       | eight hundred
+C4 | 5  | 指 CVR-310 数量列的 TBC                                     | The       | does the email
+C5 | 3  | 同上                                                         | Two       | the third
+C6 | 8  | 停在 CVR-310 行，不要滚动                                    | My rule   | engineering record
+C7 | 7  | 同上                                                         | But I am  | thousand-piece order
+C8 | 4  | 同上                                                         | That is   | weeks later
+C9 | 8  | 切到 Reply 标签，指 "800 or 1,000"                           | So the    | one is right
+C10| 6  | 切回报价，指小计 24,329.00                                   | Because   | three hundred and twenty nine
+C11| 5  | 指 74,679 与 24,329 对比（可用两次运行的截图）                | Lower     | that is correct
+C12| 6  | 停在同一画面                                                 | Losing    | on an assumption
+
+要点：C3–C8 是全片核心，画面必须一直停在 CVR-310 上，不要为了"动起来"而滚动。
+
+--- S6  REVISION LOOP ------------------------------------------
+V1 | 4  | Review queue，CVR-310 卡片可见                            | A hold    | task
+V2 | 5  | 点击卡片，补充编辑区出现，预填 CVR-310 / qty: 800          | The       | same pipeline
+V3 | 6  | 点 Continue analysis，加载开始                             | I confirm | revision two
+V4 | 9  | R2 结果出现，冲突卡片变 Completed · R2                     | The       | ninety three
+V5 | 5  | 指 R2 / R2 与小计 65,993.00                                | Revision  | still readable
+V6 | 6  | 点上一版箭头，回看 R1 小计 24,329.00                        | Submitting| twice is rejected
+V7 | 8  | 回到 R2，指 DISCOUNT_EXCEPTION 仍 PENDING                  | And a     | still has no rate
+
+要点：V4 是本段唯一需要口播数字的地方，必须等 R2 渲染完成再报 65,993.00。
+
+--- S7  OUTPUTS -------------------------------------------------
+O1 | 4  | Review queue 标签，8 张卡片                                  | Every     | next action
+O2 | 3  | 同上                                                          | Nothing   | vague warning
+O3 | 7  | 指 DISCOUNT_EXCEPTION 卡片                                   | The       | tops out at eight
+O4 | 4  | 同上                                                          | It never  | PDF
+O5 | 4  | Reply 标签                                                    | The       | same data
+O6 | 7  | 停在 800 / 1,000 两行                                         | It        | missing facts
+O7 | 6  | PDF 标签，PDF 已渲染                                          | The PDF   | once approved
+O8 | 9  | Model trace 标签，卡片含 request ID                           | And this  | key masked
+
+注：PDF 标签会带浏览器自带工具栏，建议先放大到 100% 再开始本段。
+
+--- S8  REGION / COST / TRACE ----------------------------------
+R1 | 4  | 停在 trace 卡片                                              | Three     | explicitly
+R2 | 4  | 同上                                                          | Region    | Singapore
+R3 | 9  | 同上（可切到一句马来西亚说明性文字，或保持）                  | For a     | available
+R4 | 6  | 同上                                                          | If the    | not the data
+R5 | 5  | 同上                                                          | Cost      | three levers
+R6 | 6  | 同上                                                          | A small   | not reasoning
+R7 | 5  | 同上                                                          | One call  | per part
+R8 | 8  | 可切到 B 的运行结果证明 0 次调用                              | And no    | cost nothing
+R9 | 7  | 同上                                                          | A quote   | not inference
+R10| 6  | 同上                                                          | Traceability | volume tier
+R11| 6  | 同上，指规则编号                                             | If a      | at a model
+
+注：本段画面变化最少，最容易漂。建议 R5 处切一次 B 的结果作为唯一视觉变化。
+
+--- S9  LIMITS -------------------------------------------------
+L1 | 3  | 回到报价顶部                                                 | What is   | priority
+L2 | 5  | 停住                                                          | The email | free prose
+L3 | 8  | 停住                                                          | There is  | scanned drawings
+L4 | 4  | 停住                                                          | Approval  | signed workflow
+L5 | 6  | 停住                                                          | And the   | live account
+L6 | 3  | 停住                                                          | That last | honest gap
+L7 | 7  | 停住                                                          | I would   | did not run
+L8 | 8  | 停住，可缓慢滚到 footer                                      | The       | known limits
+L9 | 2  | 同上                                                          | Thanks    | watching
+
+
+================================================================
+3. 对齐操作（剪辑时按这个顺序做）
+================================================================
+1) 先把 10 段音频按顺序铺到时间线，不加任何间隔。
+2) 把整段音频按 S0–S8 切成 9 块，每块首尾各留 0.3 秒静音。
+3) 把每块音频的起点，对齐到「1. 分段总表」里的锚点状态。
+4) 检查 4 个数字时刻是否同步（这一条能查出 90% 的漂移）：
+      T1  说 "twenty one ringgit twenty"  时，画面 = 21.2000
+      T2  说 "seventy four thousand..."   时，画面 = 74,679.00
+      T3  说 "twenty four thousand..."    时，画面 = 24,329.00
+      T4  说 "eight hundred"              时，画面 = CVR-310 的 ON HOLD
+5) 段内偏差处理，按优先级：
+      a. 该句结束处停留画面（不改速度，最自然）
+      b. 整段 0.95–1.05 倍速（超过 5% 人耳能听出来）
+      c. 拆句重录这一句（只重录一句，不要重录整段）
+6) 不要为了对齐去裁剪操作过程。加载动画 2 秒是真实推理耗时，
+   剪短会让人怀疑是假调用。
+
+
+================================================================
+4. 常见问题
+================================================================
+Q: 音频比画面长 10 秒怎么办？
+A: 优先在 S7（区域/成本）加停顿，那段画面本来就静止；
+   其次在 S8 结尾多停 2 秒。不要剪旁白内容。
+
+Q: 音频比画面短，画面还在动？
+A: 让画面停在最后一个状态多等，或在 S6 每个标签多停留 1 秒。
+   不要用慢放填时间。
+
+Q: 某一句总是对不上？
+A: 那句单独重录，长度可控。整段重录是最后手段。
+
+Q: 视频里要不要有鼠标点击声？
+A: 不要。分开录制时鼠标声会被放大，听起来很廉价。
+   如果要环境感，用极低音量的房间底噪。
+
+
+================================================================
+5. 录制前 60 秒检查
+================================================================
+[ ] pytest -q  ->  92 passed
+[ ] 页面刷新，默认 C，未运行
+[ ] 窗口 1440x900，书签栏隐藏，通知已关
+[ ] Qwen 显示 "ready"
+[ ] 分辨率一致（旁白 48kHz / 视频 30fps 或 60fps，全程不换）
+[ ] .env、密钥、暂停邮件不在任何画面里
+[ ] 录屏区域只含浏览器，不含 txt 提词器

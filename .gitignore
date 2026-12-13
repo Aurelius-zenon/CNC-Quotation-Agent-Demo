@@ -3,9 +3,25 @@ __pycache__/
 .pytest_cache/
 outputs/
 .env*
+!.env.example
 .aws/
 access_key/
 logs/
+dist/
+.superpowers/
+.coverage
+htmlcov/
+.ruff_cache/
+*.log
+Thumbs.db
+.DS_Store
+
+# Internal working notes and agent plans (not deliverables)
+task_plan.md
+progress.md
+findings.md
+docs/plans/
+docs/superpowers/
 
 /docs/aws-runbook.md
 /docs/recording.md

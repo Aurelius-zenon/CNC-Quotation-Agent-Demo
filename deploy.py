@@ -76,6 +76,10 @@ def build():
                         "pricing",
                         "render",
                         "runtime",
+                        "intake",
+                        "documents",
+                        "text_intake",
+                        "webapp",
                     )
                 ],
                 *[f"samples/{name}" for name in FILES],

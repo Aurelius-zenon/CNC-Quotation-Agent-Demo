@@ -1,0 +1,4 @@
+﻿line,part no,description,material,qty,tolerance (mm),mass (kg),cycle (min),finish
+1,VAL-1,Spacer,AL6061,300,±0.10,0.40,6,anodise
+2,VAL-2,Plate,SS304,,±0.10,0.20,4,none
+3,VAL-3,Housing,Ti Gr5,100,±0.10,1.00,10,none

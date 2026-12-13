@@ -7,6 +7,9 @@ def test_remote_result(monkeypatch, tmp_path):
     from rehearse import execute
     from src.runtime import handle
 
+    # A remote (agentcore) result must come from a bedrock/qwen run so that
+    # save() accepts it; case B makes no model call, so no AWS env is needed.
+    monkeypatch.setattr("src.runtime.RUNTIME_MODE", "bedrock")
     client = Mock()
     client.invoke_agent_runtime.return_value = {
         "response": BytesIO(json.dumps(handle({"case": "B"})).encode()),

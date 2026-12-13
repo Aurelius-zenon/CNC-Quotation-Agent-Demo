@@ -1,0 +1,17 @@
+From: Lee Wei <buyer@metropolitan-mfg.test>
+To: sales@example-cnc-shop.test
+Date: 5 Dec 2026 10:00 (UTC+8)
+Subject: RFQ-2026-205 - Clean repeat order
+
+Hi team,
+
+Please quote the parts below.
+
+  1. BRK-210 Panel bracket, AL6061, 1,000 pcs, tol +/-0.10 mm, 0.50 kg, approx 8 min, anodise
+  2. SHF-230 Shaft collar, SS304, 500 pcs, tol +/-0.05 mm, 0.30 kg, approx 5 min, no finish
+
+Thanks,
+Lee Wei
+Procurement, Metropolitan Mfg Sdn Bhd
+
+[SAMPLE DATA - fictional, for a candidate test only]

@@ -13,6 +13,9 @@ EMAIL = Path("samples/rfq_email.txt")
 def fake(monkeypatch):
     monkeypatch.setenv("AWS_REGION", "ap-southeast-1")
     monkeypatch.setenv("BEDROCK_MODEL_ID", "example")
+    # This fixture exercises the bedrock path; pin it explicitly rather than
+    # relying on the module default (which is offline for safe deployment).
+    monkeypatch.setattr("src.runtime.RUNTIME_MODE", "bedrock")
     client = Mock()
     monkeypatch.setattr("boto3.client", lambda *a, **kw: client)
     facts = {
@@ -135,8 +138,37 @@ def test_qwen_success(qwen, tmp_path):
     assert len(r["usage"]) == 1
     assert r["usage"][0]["provider"] == "qwen"
     assert r["usage"][0]["tokens"]["total_tokens"] == 180
+    assert "key" not in r["usage"][0]["tokens"]
     assert (tmp_path / "quote.pdf").exists()
     assert qwen.call_count == 1
+
+
+def test_qwen_conversation_messages(qwen):
+    from src.llm import infer_qwen
+
+    messages = [
+        {"role": "user", "content": "Initial RFQ"},
+        {"role": "assistant", "content": "Current state"},
+        {"role": "user", "content": "CVR-310 qty 800"},
+    ]
+    infer_qwen(messages[-1]["content"], messages=messages)
+    sent = qwen.call_args.kwargs["messages"]
+    assert sent[0]["role"] == "system" and sent[1:] == messages
+
+
+def test_bedrock_conversation_messages(fake):
+    from src.llm import infer_bedrock
+
+    messages = [
+        {"role": "user", "content": "Initial RFQ"},
+        {"role": "assistant", "content": "Current state"},
+        {"role": "user", "content": "CVR-310 qty 800"},
+    ]
+    infer_bedrock(messages[-1]["content"], messages=messages)
+    assert fake.call_args.kwargs["messages"] == [
+        {"role": item["role"], "content": [{"text": item["content"]}]}
+        for item in messages
+    ]
 
 
 def test_qwen_missing_key(tmp_path, monkeypatch):

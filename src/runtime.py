@@ -1,4 +1,4 @@
-"""AgentCore HTTP contract for the four packaged sample sets only."""
+"""AgentCore HTTP contract for submitted requests and explicit examples."""
 
 import asyncio
 import base64
@@ -15,23 +15,59 @@ FILES = (
     "part_list.xlsx",
     "part_spec.pptx",
     "drawing_CVR-310_RevB.pdf",
+    "cases/email_clean.txt",
+    "cases/drawing_BRK-900_RevA.pdf",
 )
-CASES = {"A": FILES[:1], "B": FILES[1:3], "C": FILES, "D": FILES[-1:]}
-RUNTIME_MODE = os.environ.get("RUNTIME_MODE", "bedrock")
+CASES = {
+    "A": FILES[:1],
+    "B": FILES[1:3],
+    "C": FILES[:4],
+    "D": FILES[3:4],
+    "E": FILES[4:5],
+    "F": FILES[5:6],
+}
+RUNTIME_MODE = os.environ.get("RUNTIME_MODE", "offline")
+
+
+def example(case):
+    if case not in CASES:
+        raise ValueError("Unknown sample")
+    files = []
+    message = ""
+    for name in CASES[case]:
+        path = ROOT / "samples" / name
+        if name.endswith(".txt"):
+            message = path.read_text(encoding="utf-8-sig")
+        else:
+            files.append(
+                {
+                    "name": Path(name).name,
+                    "data": base64.b64encode(path.read_bytes()).decode("ascii"),
+                }
+            )
+    return {"message": message, "files": files}
 
 
 def handle(payload):
+    if isinstance(payload, dict) and "case" not in payload:
+        from .intake import submit
+
+        return submit(payload, RUNTIME_MODE)
+    return packaged(payload, RUNTIME_MODE)
+
+
+def packaged(payload, mode):
     if (
         not isinstance(payload, dict)
         or set(payload) != {"case"}
         or not isinstance(payload["case"], str)
         or payload["case"] not in CASES
     ):
-        raise ValueError("Expected one case A-D")
+        raise ValueError("Expected one case A-F")
     files = [ROOT / "samples" / name for name in CASES[payload["case"]]]
     with TemporaryDirectory() as directory:
         out = Path(directory)
-        run(files, RUNTIME_MODE, out)
+        run(files, mode, out)
         return {
             "review": json.loads((out / "review.json").read_text(encoding="utf8")),
             "reply": (out / "reply.txt").read_text(encoding="utf8"),
@@ -73,18 +109,25 @@ async def app(scope, receive, send):
             if event["type"] == "http.disconnect":
                 return
             data.extend(event["body"])
-            if len(data) > 1024:
-                status, body = 413, {"error": "Case selector only"}
+            if len(data) > 12 * 1024**2:
+                status, body = 413, {"error": "Request too large"}
                 break
             if not event.get("more_body"):
                 try:
                     body = await asyncio.to_thread(handle, json.loads(data))
                     status = 200
                 except Exception as exc:  # noqa: BLE001 - redact internal errors at HTTP boundary
-                    status, body = (
-                        400 if isinstance(exc, ValueError) else 500,
-                        {"status": "BLOCKED", "error": type(exc).__name__},
-                    )
+                    body = {"status": "BLOCKED", "error": type(exc).__name__}
+                    # Surface actionable detail for config/dependency errors only;
+                    # these messages never contain secrets. Anything else stays
+                    # fully redacted to its type name.
+                    if isinstance(
+                        exc, (ValueError, ImportError, ModuleNotFoundError, KeyError)
+                    ):
+                        detail = str(exc)
+                        if detail:
+                            body["detail"] = detail[:200]
+                    status = 400 if isinstance(exc, ValueError) else 500
                 break
     await send(
         {
