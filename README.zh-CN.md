@@ -8,6 +8,18 @@ LangGraph 将 CNC 询价资料（RFQ）整理成报价 PDF 草稿、客户回信
 
 > **原题要求使用 Amazon Bedrock，目前尚未满足。** AWS 账号验证受阻，未完成真实 Bedrock 调用验收。阿里云 AgentCore 与 Qwen 仅用于替代演示，**不构成已满足 Amazon Bedrock 要求的证据**，也不能证明已部署 Amazon Bedrock AgentCore。原题鼓励使用 Amazon Bedrock AgentCore，但不强制要求。
 
+## 交付物
+
+| 交付项 | 位置 | 内容 |
+|---|---|---|
+| 交付说明与运行指引 | `README.zh-CN.md`（本文件）与 `README.md` | 交付了什么、验证了什么、哪些没验证，以及各入口的启动方式 |
+| 源码 | 本仓库 `main` 分支 | `src/` 下 13 个模块、8 个测试文件、`samples/` 样例、`web/` 工作台资源，以及构建、服务与演练入口 |
+| 业务决策与验收规格 | [`docs/quotation-agent-spec.md`](docs/quotation-agent-spec.md) | 定价规则、权限边界、异常路由、审核队列契约、验收案例与已知边界 |
+| 操作指南 | `user-guide.en.pdf`（英文）与 `user-guide.pdf`（中文），随交付附件发送 | 带运行界面截图的分步指南，覆盖从录入到修订的完整流程 |
+| 部署包 | `cnc-quotation-agent-agentcore.zip` 与 `cnc-quotation-agent-aliyun-selfcontained.zip`，随交付附件发送 | 纯源码包，以及带 Linux x86_64 依赖的同版本代码；两者均由 `build_aliyun.py` 重建，不含凭证、测试与文档 |
+
+受时间限制未录演示视频，改由带截图的图文指南替代，演示的是本地工作台的同一套流程。指南中的表述不超出下方证据表的范围。
+
 ## AWS 设计与阿里云对应物
 
 下表按功能对照，不表示两端 API 可以互换。最后一列说明哪些能力实际运行过，哪些仅供设计参考。
@@ -45,7 +57,7 @@ LangGraph 将 CNC 询价资料（RFQ）整理成报价 PDF 草稿、客户回信
 | Amazon Bedrock AgentCore 部署 | ❌ 未部署（AWS 账号被暂停） |
 | 统一模型调用记录（`logs/model_calls/*.jsonl`） | ✅ 已验证 |
 
-**没有使用任何 mock 冒充线上能力。** 线上部分缺失就是缺失，README 和视频里都如实写明。
+**没有使用任何 mock 冒充线上能力。** 线上部分缺失就是缺失，README、规格文档和图文指南里都如实写明。
 
 ---
 

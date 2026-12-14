@@ -6,6 +6,18 @@ LangGraph turns a CNC request for quotation (RFQ) into a draft PDF, a buyer emai
 
 > **Amazon Bedrock is required; this requirement remains unmet.** AWS account verification prevented live Bedrock testing. The Alibaba Cloud AgentCore and Qwen runs are an alternative demonstration, not evidence of Amazon Bedrock inference or Amazon Bedrock AgentCore deployment. The brief encourages, but does not require, Amazon Bedrock AgentCore.
 
+## Deliverables
+
+| Item | Where | Content |
+|---|---|---|
+| Delivery overview and run instructions | `README.md` (this file) and `README.zh-CN.md` | What is delivered, what is verified, what is not, and how to run every entry point |
+| Source code | This repository, branch `main` | 13 modules under `src/`, 8 test files, `samples/`, workbench assets in `web/`, and the build, server and rehearsal entry points |
+| Decision and acceptance specification | [`docs/quotation-agent-spec.md`](docs/quotation-agent-spec.md) | Pricing rules, authority boundaries, exception routing, the review-queue contract, acceptance cases and known limits |
+| Walkthrough | `user-guide.en.pdf` (English) and `user-guide.pdf` (Chinese), attached to the delivery | A step-by-step guide with screenshots of the running interface, from intake to a revision |
+| Deployment packages | `cnc-quotation-agent-agentcore.zip` and `cnc-quotation-agent-aliyun-selfcontained.zip`, attached | Source-only bundle, and the same code with Linux x86_64 dependencies; both are rebuilt by `build_aliyun.py` and contain no credentials, tests or documents |
+
+The recorded video was not produced in the time available. The illustrated walkthrough stands in for it and demonstrates the same flow against the local workbench. Nothing claimed there goes beyond the evidence tables below.
+
 ## AWS design and Alibaba Cloud counterparts
 
 These are functional comparisons, not interchangeable APIs. The last column distinguishes observed runs from design options.
@@ -53,8 +65,8 @@ A first run returns a `session_id` and revision `R1`. To submit corrected or mis
 | Amazon Bedrock AgentCore deployment | Not deployed - same cause |
 | Unified model-call logging (`logs/model_calls/*.jsonl`) | Verified |
 
-Nothing is mocked to look like a live capability. The gap is stated here and in
-the video.
+Nothing is mocked to look like a live capability. The gap is stated here, in the
+specification and in the walkthrough.
 
 ## Acceptance evidence and record boundaries
 
