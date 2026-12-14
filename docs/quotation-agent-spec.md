@@ -1,9 +1,9 @@
 # CNC quotation agent — decision and acceptance specification
 
 **Case:** RFQ-2026-118 · Example Customer Sdn Bhd · MYR  
-**Scope:** LangGraph workflow with Amazon Bedrock inference. This document defines intended behaviour and acceptance cases, not measured results or a deployment report. The README should identify the components actually run, the test results and known limits.
+**Scope:** LangGraph workflow targeting Amazon Bedrock inference. This document records design decisions, implemented behaviour and acceptance criteria. Section 10 separates measured repository evidence from unverified platform claims; the README contains run commands and the current delivery status.
 
-**Input provenance and execution modes:** The four files in `samples/` are local reconstructions from the supplied screenshots, not original downloads. They preserve the visible facts, omissions and conflicting quantities. Formatting and metadata may differ. `offline` uses a narrow email grammar for tests; `bedrock` requires a real Converse call for email, with no silent fallback. Structured files use the same parsers in both modes. Offline success is not evidence of live AWS access. All runs are drafts only.
+**Input provenance and execution modes:** The files in `samples/` are local reconstructions from the supplied screenshots, not original downloads. They preserve the visible facts, omissions and conflicting quantities. Formatting and metadata may differ. `offline` uses a narrow grammar for deterministic tests. `bedrock` requires a real Converse call for email, with no silent fallback. `qwen` uses the same extraction seam through DashScope and is an alternative demonstration, not AWS acceptance. Structured files use the same parsers in every mode. Offline or Qwen success is not evidence of live AWS access. All runs are drafts only.
 
 ## 1. What the estimator needs
 
@@ -20,7 +20,7 @@ Use a single LangGraph `StateGraph`. Code selects the next step. The model extra
 | Step | Responsibility | Result |
 |---|---|---|
 | Ingest | Record the submitted file set and whether each file was read. Check RFQ identity. | Input manifest; do not mix RFQs. |
-| Extract | Read Excel and PowerPoint tables, slide notes and text-based PDF fields with format-specific parsers. Use Amazon Bedrock for structured extraction from the email, including commercial requests. | Candidate values with source locations. |
+| Extract | Read Excel and PowerPoint tables, slide notes and text-based PDF fields with format-specific parsers. Use the configured model provider for candidate facts from unstructured text, including commercial requests; Amazon Bedrock remains the required target, while Qwen is the verified alternative demo provider. | Candidate values with source locations, checked against source evidence. |
 | Reconcile | Normalize units and notation, group repeated parts, compare all supplied evidence, validate required inputs and collect all applicable issues. | One decision per intended line plus RFQ-wide issues. |
 | Route | If the input set cannot be trusted, stop for review. If no line qualifies, skip pricing. Otherwise pass eligible lines to one deterministic pricing function in a batch. | Priced and held lines remain separate. |
 | Review | Evaluate amount and discount rules independently, then assign outstanding questions to their owners. | Review list and approval status. |
@@ -100,6 +100,7 @@ The pre-discount interpretation gives a real volume benefit. Before rounding, 8%
 - **Quotation PDF:** quote number and revision, customer, issue date (proposed on draft), validity through issue date + 30 calendar days, currency, part, material, quantity, net unit price, included discount and line total. Label the discount as already applied. Show priced subtotal, assumptions and every hold reason. Held prices and totals display a dash, never zero. Do not expose internal costs or margins.
 - **Buyer email draft:** reference the RFQ and proposed attachment, describe the priced scope and ask only unresolved buyer questions. Use a template populated from the same snapshot. Do not claim an attachment has been sent, a discount granted or a delivery date confirmed. If contact details are absent, use a generic salutation rather than inventing a recipient.
 - **Internal review list:** show each affected part or RFQ, issue, supporting source, owner, next action and approval status. Include or link the pricing trace. Keep supplier costs and internal approval commentary out of buyer-facing artifacts.
+- **Review workbench:** expose the same result as editable intake, quotation lines with source evidence, a review queue, reply and PDF tabs, model usage and revision navigation. Browser controls change the view or submit new evidence; they do not calculate prices or grant approval.
 
 **Example buyer question for the combined input:** “The email and part list specify 1,000 CVR-310 covers, while drawing Rev B specifies 800. Which quantity should we quote? Please also confirm the quantity for SPC-050. We have noted your 15% discount request and requested six-week delivery to Shah Alam; both remain subject to review.”
 
@@ -119,6 +120,9 @@ These are expected results under policy v1, not test execution claims. Only the 
 | B. Excel + PowerPoint | Same pricing fields and amounts as A | Large amount; new-design note. Do not import the email-only discount request or delivery terms. |
 | C. All four files | 5 unique parts; 2 priced, 3 held; **MYR 24,329.00** | CVR-310 joins SPC-050 and HSG-400 on hold. 15% still requires review. Full amount unknown. |
 | D. Drawing alone | No priced lines; no monetary total | CVR-310 has 800 pieces but no cycle time. Do not copy 12 minutes from an absent file or invent four additional lines. |
+| E. Clean repeat-order email | **MYR 43,640.00** | Complete supported inputs produce a draft without importing facts from another case. |
+| F. Complete single-part drawing | **MYR 13,425.00** | A complete drawing can price independently; clear-anodise scope remains visible for engineering review. |
+| C, revision 2 | Confirm `CVR-310 qty: 800`; **MYR 65,993.00** | The conflict becomes `COMPLETED` at R2. R1 remains readable; a duplicate supplement creates no revision. |
 
 **Regression checks:** compare A and B by normalized price-driving fields and results, not document metadata or PDF bytes. Reverse file order and duplicate an attachment in C: no extra demand or lost conflict. Test tolerances 0.019/0.020/0.049/0.050 mm, quantities 0/499/500/999/1,000 and subtotals 49,999.99/50,000.00. Check both independent HSG-400 blockers. Force a pricing failure: no model-generated fallback. Inspect one rate reference and reconcile PDF totals with the trace.
 
@@ -161,4 +165,45 @@ A first submission returns `session_id` and revision `R1`. A revision request ca
 5. **Append-only revisions.** Only the latest revision accepts supplements. Earlier revisions remain retrievable read-only via `GET /api/sessions/<id>/<n>`.
 6. **Supplements are evidence, not authority.** They cannot approve a discount, override a rate or release a line that still lacks a required input. Authorization remains an authenticated human action outside this demo.
 7. **Bounded context.** For a model-mode revision, prior user and agent turns are supplied as conversation context with an explicit instruction not to extract from them; only the current supplement is extracted.
-8. **Storage.** Sessions are JSON files under `SESSION_STORE` (default: OS temp directory), never inside the project. A per-session lock serialises concurrent revisions. This is a working record, not an audit trail.
+8. **Storage.** `SESSION_STORE` selects the local JSON directory. `server.py` defaults to `outputs/sessions`; direct Uvicorn startup defaults to the OS temporary directory. A per-session lock serialises concurrent revisions. This is a working record, not an audit trail.
+
+## 9. Delivered increments beyond the original sample CLI
+
+The original CLI established deterministic pricing and the four-file acceptance cases. The current repository adds the following increments without moving business rules into the browser or model:
+
+| Increment | Design rationale | Current boundary |
+|---|---|---|
+| Provider seam in `src/llm.py` | Keep extraction interchangeable while pricing and review remain unchanged. A failed configured provider blocks the run rather than silently becoming offline. | Live Qwen is verified; Bedrock remains simulated in tests. API keys are not written to model-call logs. |
+| V4 request intake and intent guard | Validate untrusted text, files and requested intent before invoking the workflow. Attachments are evidence, not instructions or approval. | Local HTTP is verified. Unsupported layouts fail closed; arbitrary email understanding is not guaranteed. |
+| Append-only sessions and supplements | Turn a hold into a task continuation: new evidence creates one revision, resolved issues are derived, and earlier revisions remain inspectable. | Local JSON working memory, not managed AgentCore Memory or an authenticated audit trail. |
+| Evidence-first web workbench | Let a reviewer inspect source locators, cost traces, exceptions and generated artifacts in one place. | No authenticated approval action or outbound delivery. |
+| Line-linked review queue | Let a reviewer move from a quotation line to its issues without duplicating business ownership rules in JavaScript. | Filtering is a view concern, not a data-security boundary. |
+| Alibaba Cloud chat adapter | Exercise remote hosting of shared business code while keeping the AWS target explicit. | Stateless, last-message chat; no Dashboard revisions or PDF download. Hosted attachment transport is unverified. |
+| Cases E and F | Add a clean repeat-order email and a complete drawing so the suite tests more than the original conflict-heavy RFQ. | Reconstructed fixtures, not customer originals. |
+
+### Review-group data contract
+
+`POST /api/quote` and both session-history GET routes return `review_groups` alongside the unchanged `review.issues` and `completed_issues` arrays:
+
+- `pending.parts[part]` and `completed.parts[part]` contain indices into their respective original issue arrays. Every quotation-line part is present even when its array is empty.
+- `pending.rfq` and `completed.rfq` contain issues whose scope is not a quotation-line part, including `RFQ` itself.
+- Groups contain indices only, never copies of issue objects. Filtering therefore cannot create two disagreeing versions of an issue.
+- History responses are grouped when returned, so old session files need no migration and R1 cannot inherit R2's completed grouping.
+- A new result or historical revision starts in **All reviews**. Selecting a line filters the main list to that part and places RFQ-wide items in a separate collapsible region. The total review count remains the whole-quote count.
+
+The detailed interaction and edge-case contract is in [Review queue linkage design](specs/2026-12-14-review-queue-line-filter-design.md).
+
+## 10. Current verification and delivery status
+
+Repository verification on **2026-12-14**: `python -m pytest -q` completed with **103 tests and 16 subtests passed**. This includes simulated Bedrock and Qwen responses; the test count is not a count of live cloud calls.
+
+| Evidence area | Verified result | Not claimed |
+|---|---|---|
+| Offline regression | A = MYR 74,679.00; C = MYR 24,329.00; E = MYR 43,640.00; F = MYR 13,425.00; D produces no monetary subtotal. | Arbitrary document layouts or OCR. |
+| Revision loop | C R1 = MYR 24,329.00; confirming CVR-310 at 800 produces R2 = MYR 65,993.00 and completes the conflict at R2. Duplicate evidence is rejected atomically. | Authenticated approval, managed memory or an immutable audit service. |
+| Live Qwen | Real DashScope extraction calls have been observed with usage records and no API keys in logs. | Amazon Bedrock inference or AWS-region residency. |
+| Review grouping | API tests cover index partitioning, empty part groups, all A–F cases, R2 completion and R1 history regrouping. | Filtering as authorization or a separate pricing decision. |
+| Alibaba Cloud hosting | Deployment and hosted Chat Completions result records for samples A and C exist; raw hosted responses and `usage` are not archived. | Hosted V4 attachments, Dashboard revisions, PDF download or Amazon AgentCore deployment. |
+| Amazon Web Services | The Bedrock adapter and deployment path remain in the repository. | Live Bedrock and Amazon Bedrock AgentCore remain unverified because the AWS account was suspended. |
+
+The delivery distinction is intentional: **local workbench evidence demonstrates the complete task loop; Alibaba Cloud evidence demonstrates a limited remote adapter; neither is represented as AWS acceptance.**

@@ -13,7 +13,7 @@ These are functional comparisons, not interchangeable APIs. The last column dist
 | AWS design | Alibaba Cloud counterpart or approach | What was actually exercised |
 |---|---|---|
 | Amazon Bedrock Converse | Model Studio (DashScope) / Qwen | `src/llm.py` supports both providers. Live Qwen calls were observed; the Bedrock adapter was tested with simulated responses only. |
-| AgentCore Runtime | Alibaba Cloud AgentCore custom code | Hosted Chat Completions returned results for samples A and C. This does not verify hosted V4 attachment transfer or the local Dashboard revision flow in the cloud. |
+| AgentCore Runtime | Alibaba Cloud AgentCore custom code | There are deployment and hosted Chat Completions result records for samples A and C. The repository does not retain the raw hosted responses, runtime mode or `usage`, so this supports hosted chat invocation only, not a separate claim of live cloud Qwen extraction. Hosted V4 attachment transfer and Dashboard revisions remain unverified. |
 | AgentCore Gateway | AgentCore tool management / MCP | Neither gateway is used. `src/pricing.py` runs in-process and owns the rates. |
 | AgentCore Memory | AgentCore memory | Neither managed memory service is used. The Dashboard keeps local JSON revisions; the chat adapter reads only the last message. |
 | AgentCore Identity | RAM roles and service permissions | Resource access is distinct from approval authority. No delegated sign-off is implemented. |
@@ -43,17 +43,38 @@ A first run returns a `session_id` and revision `R1`. To submit corrected or mis
 | Deterministic pricing engine (Decimal, 2 dp) | Verified |
 | Cross-document conflict detection and holds | Verified |
 | Quote PDF / reply email / internal review list | Verified |
-| Unit and integration tests | 95 tests and 16 subtests pass (`python -m pytest -q`; includes simulated provider responses) |
+| Unit and integration tests | 103 tests and 16 subtests pass (`python -m pytest -q`; includes simulated provider responses) |
 | V4 free-text and attachment intake, intent guard | Verified locally (English and Chinese; unauthorized requests refused) |
 | Multi-turn revisions (`R1` → `R2` → …) with supplemental evidence | Verified locally (offline; Qwen revision path unit-tested) |
 | Revision history retrieval (`/api/sessions/...`) and completed-issue tracking | Verified locally |
-| Live Qwen invocation (Alibaba Cloud DashScope) | Verified with live calls; see usage records |
+| Live Qwen invocation (Alibaba Cloud DashScope) | Verified locally with live calls; A/C request IDs, tokens and latency are listed below |
+| Alibaba Cloud AgentCore custom-code deployment | Deployment and hosted Chat Completions A/C result records exist; raw hosted responses and `usage` are not archived |
 | Live Bedrock invocation | Not verified - AWS account suspended |
 | Amazon Bedrock AgentCore deployment | Not deployed - same cause |
 | Unified model-call logging (`logs/model_calls/*.jsonl`) | Verified |
 
 Nothing is mocked to look like a live capability. The gap is stated here and in
 the video.
+
+## Acceptance evidence and record boundaries
+
+### Local live Qwen extraction (reviewable)
+
+Both runs used `provider=qwen` and `model=qwen-plus`, with one real DashScope call each. No API key is included here.
+
+| Run | UTC time | Business result | Model usage and request evidence |
+|---|---|---|---|
+| A: email only | 2026-12-12 12:57:35 | **MYR 74,679.00**; 3 priced, 2 held | 513 tokens (453 input / 60 output), 2,117 ms; `chatcmpl-174968b4-1972-9507-83d3-e6e66a52a3ec` |
+| C: all four files | 2026-12-12 12:57:53 | **MYR 24,329.00**; 2 priced, 3 held, including the CVR-310 quantity conflict | 513 tokens (453 input / 60 output), 2,556 ms; `chatcmpl-ba008795-3d3f-9282-b19c-fe4f6dfd9e0b` |
+
+The local artifacts are `outputs/qwen-c0111e73/review.json` and `outputs/qwen-2e4b7e19/review.json`; call details are also in `logs/model_calls/*.jsonl`. These prove **local live model extraction plus deterministic pricing**, not hosted requests.
+
+### Alibaba Cloud AgentCore hosted record
+
+- There are project records of a custom-code deployment and hosted Chat Completions results for samples A and C. This supports the statement that the same workflow was hosted and its remote chat entry was invoked.
+- The repository does not retain the raw hosted responses, runtime mode, `usage` or hosted request IDs. Therefore **live cloud Qwen extraction is not claimed as independently accepted**, and the local A/C totals and usage above are not copied into the cloud record.
+- Hosted V4 attachment transfer and Dashboard multi-turn revisions remain unverified. Amazon Bedrock and Amazon Bedrock AgentCore also remain unverified.
+- Minimum evidence needed to close the hosted Qwen gap: raw hosted A/C responses showing `mode=qwen`, non-empty `usage`, subtotal and hold reasons, plus a redacted application identifier and invocation timestamp.
 
 ## Run (PowerShell, from the project root)
 
@@ -85,7 +106,7 @@ Start the local evidence-first review workbench:
 .\.venv\Scripts\python.exe server.py
 ```
 
-Open `http://localhost:8080`. Paste an RFQ, attach files or load editable examples A–F. Run offline first, or select a configured provider. E is a clean repeat-order email; F is a complete single-part drawing that prices, in contrast to D. Expand any part line to inspect its deterministic cost build and source evidence. The workbench also renders the exception queue, customer reply, generated PDF and model-call trace. A review item can be added to a supplement batch; reanalysis produces the next revision and marks cleared issues as completed at that revision. The header keeps `R1 / R2` navigation and a details dialog shows the request and supplement history. It shares the LangGraph workflow with the CLI; no pricing logic lives in the browser. The original AgentCore `/ping` and `/invocations` routes remain available.
+Open `http://localhost:8080`. Paste an RFQ, attach files or load editable examples A–F. Run offline first, or select a configured provider. E is a clean repeat-order email; F is a complete single-part drawing that prices, in contrast to D. Expand any part line to inspect its deterministic cost build and source evidence. Selecting a line also filters the review queue to that part, with RFQ-wide items kept separately and **All reviews** restoring the full list. The workbench also renders the exception queue, customer reply, generated PDF and model-call trace. A review item can be added to a supplement batch; reanalysis produces the next revision and marks cleared issues as completed at that revision. The header keeps `R1 / R2` navigation and a details dialog shows the request and supplement history. It shares the LangGraph workflow with the CLI; no pricing logic lives in the browser. The original AgentCore `/ping` and `/invocations` routes remain available.
 
 ## Pricing and review
 

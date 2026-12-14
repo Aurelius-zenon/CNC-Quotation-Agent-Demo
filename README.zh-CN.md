@@ -15,7 +15,7 @@ LangGraph 将 CNC 询价资料（RFQ）整理成报价 PDF 草稿、客户回信
 | AWS 设计 | 阿里云对应物或实现方式 | 实际使用与验证范围 |
 |---|---|---|
 | Amazon Bedrock Converse | 百炼（DashScope）/ Qwen | `src/llm.py` 支持两种服务。Qwen 有真实调用记录；Bedrock 适配器仅使用模拟响应测试。 |
-| AgentCore Runtime | 阿里云 AgentCore 自定义代码 | 云端 Chat Completions 已返回样例 A 和 C 的结果。尚未据此验证 V4 云端附件传输或工作台修订功能的云端运行。 |
+| AgentCore Runtime | 阿里云 AgentCore 自定义代码 | 已有云端部署及 Hosted Chat Completions 样例 A、C 返回记录。当前仓库未归档云端原始响应、运行模式或 `usage`，因此该记录只证明托管对话调用，不单独证明云端 Qwen 抽取。V4 云端附件传输和工作台修订仍未验证。 |
 | AgentCore Gateway | AgentCore 工具管理 / MCP | 两端均未使用托管网关。`src/pricing.py` 在进程内读取费率并定价。 |
 | AgentCore Memory | AgentCore 记忆 | 两端均未使用托管记忆。工作台用本地 JSON 保存修订；聊天适配器只读取最后一条消息。 |
 | AgentCore Identity | RAM 角色与服务权限 | 资源访问权限不等于报价审批权。未实现委托签批。 |
@@ -35,16 +35,39 @@ LangGraph 将 CNC 询价资料（RFQ）整理成报价 PDF 草稿、客户回信
 | 确定性定价引擎（Decimal，两位小数） | ✅ 已验证 |
 | 跨文件冲突检测与挂起 | ✅ 已验证 |
 | 报价 PDF / 回复邮件 / 内部审查清单 | ✅ 已验证 |
-| 单元与集成测试 | ✅ 95 项测试 + 16 项子测试通过（含模拟 Bedrock 与 Qwen 响应） |
-| 真实 Qwen 调用（阿里云百炼 DashScope） | ✅ 已验证（真实调用；详见用量记录） |
+| 单元与集成测试 | ✅ 103 项测试 + 16 项子测试通过（含模拟 Bedrock 与 Qwen 响应） |
+| 真实 Qwen 调用（阿里云百炼 DashScope） | ✅ 本地真实调用已验证；A/C 的 request ID、token 和耗时见下表 |
 | V4 自由文本 / 附件 intake 与意图分类 | ✅ 已验证（英文与中文；拒绝越权指令） |
 | 多轮修订（`R1` → `R2` → `R3`）与补充证据 | ✅ 本地已实测（离线链路；Qwen 修订链路有单测） |
 | 修订历史查询与问题完成状态 | ✅ 本地已实测 |
+| 阿里云 AgentCore 自定义代码部署 | ✅ 已有部署及 Hosted Chat Completions A/C 返回记录；云端原始响应与 `usage` 未归档 |
 | 真实 Bedrock 调用 | ❌ 未验证（账号被 AWS 暂停） |
 | Amazon Bedrock AgentCore 部署 | ❌ 未部署（AWS 账号被暂停） |
 | 统一模型调用记录（`logs/model_calls/*.jsonl`） | ✅ 已验证 |
 
 **没有使用任何 mock 冒充线上能力。** 线上部分缺失就是缺失，README 和视频里都如实写明。
+
+---
+
+## 验收证据与记录边界
+
+### 本地真实 Qwen 抽取（可复核）
+
+以下两次均为 `provider=qwen`、`model=qwen-plus`，各有一次真实 DashScope 调用；密钥不写入本文。
+
+| 运行 | 时间（UTC） | 业务结果 | 模型用量与请求证据 |
+|---|---|---|---|
+| A：只喂邮件 | 2026-12-12 12:57:35 | **MYR 74,679.00**；3 条定价、2 条挂起 | 513 tokens（453 输入 / 60 输出），2,117 ms；`chatcmpl-174968b4-1972-9507-83d3-e6e66a52a3ec` |
+| C：四个文件 | 2026-12-12 12:57:53 | **MYR 24,329.00**；2 条定价、3 条挂起，含 CVR-310 数量冲突 | 513 tokens（453 输入 / 60 输出），2,556 ms；`chatcmpl-ba008795-3d3f-9282-b19c-fe4f6dfd9e0b` |
+
+本机对应产物为 `outputs/qwen-c0111e73/review.json` 与 `outputs/qwen-2e4b7e19/review.json`；调用明细另见 `logs/model_calls/*.jsonl`。这些记录证明**本地真实模型抽取 + 确定性定价**，不被当作云端请求记录。
+
+### 阿里云 AgentCore 云端记录
+
+- 已有自定义代码部署，以及 Hosted Chat Completions 样例 A、C 返回结果的项目记录。这支持“同一个工作流已托管、远程聊天入口已调用”的表述。
+- 当前仓库没有归档云端原始响应、运行模式、`usage` 或云端 request ID。因此**不宣称云端 Qwen 抽取已完成独立验收**，也不把上面的本地 A/C 金额和用量复制成云端结果。
+- V4 云端附件传输、工作台多轮修订仍未验证；Amazon Bedrock 与 Amazon Bedrock AgentCore 仍未验证。
+- 补齐云端 Qwen 验收的最小材料：A/C 的云端原始响应，其中应显示 `mode=qwen`、非空 `usage`、报价小计和挂起原因，并保留脱敏后的应用标识与调用时间。
 
 ---
 
@@ -73,7 +96,8 @@ python -m venv .venv
 XLSX / PPTX / 数字版 PDF，或加载 A–F 示例（E 为干净复购邮件，F 为可定价的完整图纸）。价格、冲突和审批状态常显；辅助说明
 在鼠标悬停对应标题时出现。
 
-展开任一零件行可查看确定性成本构成与来源证据；异常队列、客户回复、生成的 PDF
+展开任一零件行可查看确定性成本构成与来源证据；选中零件后，审核队列会按零件过滤，
+RFQ 级事项独立折叠，点击“全部审核”恢复完整列表。异常队列、客户回复、生成的 PDF
 和模型调用轨迹也在此渲染。审查项可加入补充批次，重新分析会生成下一修订，并把
 已解决的问题标记为在该修订完成。顶部保留 `R1 / R2` 翻页，详情弹窗显示需求与
 补充证据历史。它与 CLI 共用 LangGraph 工作流，浏览器里没有任何定价逻辑。
@@ -171,7 +195,7 @@ $py = '.\.venv\Scripts\python.exe'
 限制：仅支持提供的版式，只读第一个 sheet、第一页幻灯片、PDF 第一页；无 OCR，
 不支持任意自由格式邮件；schema 或解析错误可能导致整批中止；显式额外折扣一律转
 人工；审批是待处理指派，不是已签署决定；修订历史是本地工作记录，不是认证审计
-日志；没有认证审批 UI、没有对外发送，AgentCore 服务未部署。
+日志；没有认证审批 UI、没有对外发送；Amazon Bedrock AgentCore 未部署，阿里云 AgentCore 的已验证范围见上方证据表。
 
 ---
 

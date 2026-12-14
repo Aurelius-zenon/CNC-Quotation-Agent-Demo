@@ -20,8 +20,13 @@ Thumbs.db
 task_plan.md
 progress.md
 findings.md
-docs/plans/
-docs/superpowers/
 
-/docs/aws-runbook.md
-/docs/recording.md
+# docs/: only delivery documents are tracked
+/docs/*
+!/docs/quotation-agent-spec.md
+!/docs/aliyun-backend.md
+!/docs/specs/
+!/docs/specs/**
+
+# One-off connectivity probe, superseded by "python -m src.main --mode bedrock"
+verify_bedrock.py

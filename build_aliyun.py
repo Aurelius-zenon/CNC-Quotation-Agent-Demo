@@ -25,6 +25,7 @@ CODE = [
             "pricing",
             "render",
             "runtime",
+            "sessions",
             "webapp",
             "intake",
             "documents",
