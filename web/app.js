@@ -1,6 +1,6 @@
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
-const state = { result: null, pdfUrl: null, busy: false, drafts: [] };
+const state = { result: null, pdfUrl: null, busy: false, drafts: [], reviewScope: 'ALL' };
 let lang = localStorage.getItem('tolerance-language') === 'zh' ? 'zh' : 'en';
 
 const TEXT = {
@@ -60,7 +60,11 @@ const TEXT = {
   editorHelp: ['Complete each selected item, then continue analysis once.', '逐项填写补充证据，全部完成后点击一次继续分析。'],
   confirmReanalyze: ['Continue analysis', '继续分析'], cancel: ['Cancel', '取消'], remove: ['Remove', '移除'],
   batchEvidence: ['Batch supplemental evidence', '批量补充证据'], completedItems: ['Completed', '已完成'],
-  completedIn: ['Completed in', '完成于'], noPending: ['no review items remain', '没有遗留审核项'], pendingRemain: ['review items remain', '项仍需处理']
+  completedIn: ['Completed in', '完成于'], noPending: ['no review items remain', '没有遗留审核项'], pendingRemain: ['review items remain', '项仍需处理'],
+  allReviews: ['← All reviews', '← 全部审核'], rfqReviews: ['RFQ-wide reviews', '整份询价审核'],
+  noRfqReviews: ['No RFQ-wide reviews', '无整份询价级审核'], noPartReviews: ['No reviews for this part', '该零件暂无审核事项'],
+  noPartReviewsHint: ['Other parts or RFQ-wide items may still need attention.', '其他零件或整份询价仍可能有待处理事项。'],
+  visibleReviews: ['{visible} of {total} shown', '显示 {visible}/{total} 项']
 };
 
 const STATIC = [
@@ -157,6 +161,7 @@ function applyResult(data) {
   state.result = data;
   state.source = data.review.intent;
   state.part = null;
+  state.reviewScope = 'ALL';
   state.dirty = false;
   state.drafts = [];
   $('#supplement-editor').hidden = true;
@@ -238,19 +243,90 @@ function render(data = state.result) {
   const conflict = report.issues.find(i => i.code === 'SPEC_CONFLICT');
   inspect(report.lines.find(l => l.part === (state.part || conflict?.scope)) || report.lines[0]);
   renderSummary(report, priced.length, held.length);
-  $('#review-list').innerHTML = report.issues.length
-    ? report.issues.map(issueTemplate).join('')
-    : emptyTemplate(t('noExceptions'), t('noExceptionsHint'));
-  const completed = data.completed_issues || [];
-  $('#completed-items').hidden = !completed.length;
-  $('#completed-count').textContent = completed.length;
-  $('#completed-list').innerHTML = completed.map(completedTemplate).join('');
-  renderSupplementEditor();
+  renderReviewQueue(data);
   $('#reply-draft').textContent = data.reply;
   renderTrace(report.usage, report.mode);
   if (state.pdfUrl) URL.revokeObjectURL(state.pdfUrl);
   if (data.pdf) { state.pdfUrl = URL.createObjectURL(base64Blob(data.pdf, 'application/pdf')); $('#pdf-preview').src = state.pdfUrl; } else { state.pdfUrl = null; $('#pdf-preview').removeAttribute('src'); }
   selectTab('review');
+}
+
+function reviewGroups(data = state.result) {
+  const empty = { pending: { parts: {}, rfq: [] }, completed: { parts: {}, rfq: [] } };
+  const groups = data && data.review_groups;
+  if (!groups) return empty;
+  return {
+    pending: groups.pending || empty.pending,
+    completed: groups.completed || empty.completed,
+  };
+}
+
+function renderReviewQueue(data = state.result) {
+  if (!data || !data.review) return;
+  const report = data.review;
+  const issues = report.issues || [];
+  const completed = data.completed_issues || [];
+  const groups = reviewGroups(data);
+  const scope = state.reviewScope;
+  const partView = scope !== 'ALL' && scope != null;
+
+  const fmtVisible = (visible) => t('visibleReviews')
+    .replace('{visible}', String(visible))
+    .replace('{total}', String(issues.length));
+
+  const allBtn = $('#review-all');
+  const scopeLabel = $('#review-scope-label');
+  const visibleCount = $('#review-visible-count');
+  const rfqSection = $('#rfq-reviews');
+  const rfqSummary = $('#rfq-summary');
+
+  if (partView) {
+    allBtn.hidden = false;
+    allBtn.textContent = t('allReviews');
+    scopeLabel.hidden = false;
+    scopeLabel.textContent = scope;
+
+    const partPending = groups.pending.parts[scope] || [];
+    $('#review-list').innerHTML = partPending.length
+      ? partPending.map((index) => issueTemplate(issues[index], index)).join('')
+      : emptyTemplate(t('noPartReviews'), t('noPartReviewsHint'));
+
+    const partCompleted = groups.completed.parts[scope] || [];
+    $('#completed-items').hidden = !partCompleted.length;
+    $('#completed-count').textContent = partCompleted.length;
+    $('#completed-list').innerHTML = partCompleted
+      .map((index) => completedTemplate(completed[index]))
+      .join('');
+
+    visibleCount.textContent = fmtVisible(partPending.length);
+
+    const rfqPending = groups.pending.rfq || [];
+    const rfqCompleted = groups.completed.rfq || [];
+    const rfqTotal = rfqPending.length + rfqCompleted.length;
+    rfqSection.hidden = false;
+    rfqSummary.textContent = `${t('rfqReviews')} (${rfqTotal})`;
+    $('#rfq-pending').hidden = !rfqPending.length;
+    $('#rfq-pending-list').innerHTML = rfqPending
+      .map((index) => issueTemplate(issues[index], index)).join('');
+    $('#rfq-completed').hidden = !rfqCompleted.length;
+    $('#rfq-completed-list').innerHTML = rfqCompleted
+      .map((index) => completedTemplate(completed[index]))
+      .join('');
+    $('#rfq-empty').hidden = rfqTotal > 0;
+    if (rfqTotal === 0) $('#rfq-empty').textContent = t('noRfqReviews');
+  } else {
+    allBtn.hidden = true;
+    scopeLabel.hidden = true;
+    visibleCount.textContent = fmtVisible(issues.length);
+    $('#review-list').innerHTML = issues.length
+      ? issues.map(issueTemplate).join('')
+      : emptyTemplate(t('noExceptions'), t('noExceptionsHint'));
+    $('#completed-items').hidden = !completed.length;
+    $('#completed-count').textContent = completed.length;
+    $('#completed-list').innerHTML = completed.map(completedTemplate).join('');
+    rfqSection.hidden = true;
+  }
+  renderSupplementEditor();
 }
 
 function lineTemplate(line) {
@@ -521,11 +597,15 @@ $('#supplement-fields').addEventListener('click', (event) => {
   const button = event.target.closest('[data-remove-draft]');
   if (button) removeDraft(Number(button.dataset.removeDraft));
 });
-$('#review-list').addEventListener('click', (event) => {
+$('#review-all').addEventListener('click', () => {
+  state.reviewScope = 'ALL';
+  renderReviewQueue();
+});
+$('#panel-review').addEventListener('click', (event) => {
   const card = event.target.closest('[data-issue-index]');
   if (card) openSupplement(Number(card.dataset.issueIndex));
 });
-$('#review-list').addEventListener('keydown', (event) => {
+$('#panel-review').addEventListener('keydown', (event) => {
   const card = event.target.closest('[data-issue-index]');
   if (card && (event.key === 'Enter' || event.key === ' ')) {
     event.preventDefault();
@@ -541,7 +621,12 @@ $('#error-dismiss').addEventListener('click', () => {
 $('#line-rows').addEventListener('click', (event) => {
   const button = event.target.closest('.line-row');
   if (!button) return;
-  inspect(state.result.review.lines.find(l => l.part === button.dataset.line));
+  const line = state.result.review.lines.find(l => l.part === button.dataset.line);
+  if (!line) return;
+  inspect(line);
+  state.reviewScope = line.part;
+  renderReviewQueue();
+  selectTab('review');
   if (matchMedia('(max-width: 60rem)').matches) $('#inspector').scrollIntoView({block:'nearest'});
 });
 
@@ -635,6 +720,8 @@ function markDirty() {
 }
 function clearRun() {
   state.result = null;
+  state.part = null;
+  state.reviewScope = 'ALL';
   if (state.pdfUrl) URL.revokeObjectURL(state.pdfUrl);
   state.pdfUrl = null;
   $('#pdf-preview').removeAttribute('src');

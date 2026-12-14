@@ -195,6 +195,19 @@ def test_supplement_updates_existing_session():
         for issue in updated["completed_issues"]
     } == {("SPEC_CONFLICT", "CVR-310")}
 
+    groups = updated["review_groups"]
+    parts = {line["part"] for line in report["lines"]}
+    assert set(groups["pending"]["parts"]) == parts == set(groups["completed"]["parts"])
+    # The resolved CVR conflict moved to completed, indexed by its position in
+    # the original completed_issues array (not duplicated into pending).
+    assert groups["completed"]["parts"]["CVR-310"] == [0]
+    assert updated["completed_issues"][0]["code"] == "SPEC_CONFLICT"
+    assert updated["completed_issues"][0]["scope"] == "CVR-310"
+    assert not any(
+        report["issues"][index]["code"] == "SPEC_CONFLICT"
+        for index in groups["pending"]["parts"]["CVR-310"]
+    )
+
     third = webapp.quote(
         {
             "mode": "offline",
@@ -226,6 +239,10 @@ def test_revision_history_is_retrievable():
                 "/api/quote", json={"mode": "offline", **runtime.example("C")}
             )
             session_id = initial.json()["session_id"]
+            assert initial.json()["review_groups"]["pending"]["parts"]["CVR-310"] == [
+                1,
+                2,
+            ]
             await client.post(
                 "/api/quote",
                 json={
@@ -240,8 +257,71 @@ def test_revision_history_is_retrievable():
             assert result["review"]["quote"].endswith("-R1")
             assert result["revision"] == 1 and result["revision_count"] == 2
             assert len(result["history"]) == 2
+            # History is regrouped at response time: R1 keeps R1's grouping and
+            # must not inherit R2's completed bucket.
+            assert result["review_groups"]["pending"]["parts"]["CVR-310"] == [1, 2]
+            assert result["review_groups"]["pending"]["rfq"] == [0, 6, 7]
+            assert result["review_groups"]["completed"]["parts"]["CVR-310"] == []
+            latest = await client.get(f"/api/sessions/{session_id}")
+            latest_json = latest.json()
+            assert latest_json["revision"] == 2
+            assert latest_json["review_groups"]["completed"]["parts"]["CVR-310"] == [0]
 
     asyncio.run(check())
+
+
+def test_review_groups_index_contract():
+    result = webapp.quote({"mode": "offline", **runtime.example("C")})
+    groups = result["review_groups"]
+    issues = result["review"]["issues"]
+    parts = [line["part"] for line in result["review"]["lines"]]
+
+    # Every line part is present in both buckets, even when empty.
+    assert set(groups["pending"]["parts"]) == set(parts)
+    assert set(groups["completed"]["parts"]) == set(parts)
+    assert groups["pending"]["parts"] == {
+        "BRK-100": [],
+        "SHF-220": [],
+        "CVR-310": [1, 2],
+        "SPC-050": [3],
+        "HSG-400": [4, 5],
+    }
+    assert groups["pending"]["rfq"] == [0, 6, 7]
+    assert groups["completed"] == {"parts": {part: [] for part in parts}, "rfq": []}
+
+    # Indices reference the original arrays and partition them exactly.
+    for part, indices in groups["pending"]["parts"].items():
+        assert all(issues[i]["scope"] == part for i in indices)
+    for index in groups["pending"]["rfq"]:
+        assert issues[index]["scope"] not in set(parts)
+    flat = [i for indices in groups["pending"]["parts"].values() for i in indices]
+    assert sorted(flat + groups["pending"]["rfq"]) == list(range(len(issues)))
+
+
+@pytest.mark.parametrize("case", ["A", "B", "C", "D", "E", "F"])
+def test_review_groups_present_for_all_cases(case):
+    result = webapp.quote({"mode": "offline", "case": case})
+    groups = result["review_groups"]
+    assert set(groups) == {"pending", "completed"}
+    if "review" not in result:
+        assert groups == {
+            "pending": {"parts": {}, "rfq": []},
+            "completed": {"parts": {}, "rfq": []},
+        }
+        return
+    issues = result["review"]["issues"]
+    completed = result.get("completed_issues") or []
+    parts = {line["part"] for line in result["review"]["lines"]}
+    assert set(groups["pending"]["parts"]) == parts
+    assert set(groups["completed"]["parts"]) == parts
+    flat_pending = [
+        i for indices in groups["pending"]["parts"].values() for i in indices
+    ] + groups["pending"]["rfq"]
+    assert sorted(flat_pending) == list(range(len(issues)))
+    flat_completed = [
+        i for indices in groups["completed"]["parts"].values() for i in indices
+    ] + groups["completed"]["rfq"]
+    assert sorted(flat_completed) == list(range(len(completed)))
 
 
 def test_session_store_does_not_require_project_write_access():

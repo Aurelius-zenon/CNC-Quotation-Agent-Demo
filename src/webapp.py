@@ -16,6 +16,35 @@ WEB = ROOT / "web"
 MODES = {"offline", "qwen", "bedrock"}
 
 
+def _index_group(issues, part_order):
+    """Bucket issue indices by line part; everything else (incl. RFQ) goes to rfq."""
+    part_set = set(part_order)
+    parts = {part: [] for part in part_order}
+    rfq = []
+    for index, issue in enumerate(issues or []):
+        scope = issue.get("scope") if isinstance(issue, dict) else None
+        if scope in part_set:
+            parts[scope].append(index)
+        else:
+            rfq.append(index)
+    return {"parts": parts, "rfq": rfq}
+
+
+def _review_groups(result):
+    """Return index-only review groups without copying issue objects."""
+    report = result.get("review") or {}
+    lines = report.get("lines") or []
+    part_order = [
+        line["part"] for line in lines if isinstance(line, dict) and line.get("part")
+    ]
+    issues = report.get("issues") or []
+    completed = result.get("completed_issues") or []
+    return {
+        "pending": _index_group(issues, part_order),
+        "completed": _index_group(completed, part_order),
+    }
+
+
 def quote(payload):
     if (
         not isinstance(payload, dict)
@@ -28,6 +57,7 @@ def quote(payload):
     mode = request.pop("mode")
     result = packaged(request, mode) if "case" in request else submit(request, mode)
     result["elapsed_ms"] = round((perf_counter() - start) * 1000)
+    result["review_groups"] = _review_groups(result)
     return result
 
 
@@ -79,6 +109,7 @@ async def app(scope, receive, send):
                 raise IndexError("Invalid revision")
             result = dict(session["revisions"][index])
             result["revision_count"] = len(session["revisions"])
+            result["review_groups"] = _review_groups(result)
             await respond(send, 200, result)
         except (ValueError, IndexError):
             await respond(send, 404, {"error": "Session revision not found"})

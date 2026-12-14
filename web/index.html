@@ -124,7 +124,26 @@
                 <p id="supplement-error" class="supplement-error" role="alert"></p>
                 <div class="supplement-actions"><button type="button" id="supplement-cancel">Cancel</button><button type="button" id="supplement-submit">Continue analysis</button></div>
               </section>
+              <div id="review-filter" class="review-filter" role="toolbar" aria-label="Review queue filter">
+                <button type="button" id="review-all" class="review-all" hidden>← All reviews</button>
+                <span id="review-scope-label" class="review-scope-label" hidden></span>
+                <span id="review-visible-count" class="review-visible-count" aria-live="polite"></span>
+              </div>
               <div id="review-list" class="review-list"></div>
+              <details id="rfq-reviews" class="rfq-reviews" hidden>
+                <summary id="rfq-summary">RFQ-wide reviews</summary>
+                <div id="rfq-content" class="rfq-content">
+                  <div id="rfq-pending" class="rfq-group" hidden>
+                    <h4 class="rfq-group-heading">Pending</h4>
+                    <div id="rfq-pending-list" class="review-list"></div>
+                  </div>
+                  <div id="rfq-completed" class="rfq-group" hidden>
+                    <h4 class="rfq-group-heading">Completed</h4>
+                    <div id="rfq-completed-list" class="review-list completed-list"></div>
+                  </div>
+                  <p id="rfq-empty" class="rfq-empty" hidden>No RFQ-wide reviews</p>
+                </div>
+              </details>
               <section id="completed-items" class="completed-items" hidden>
                 <div class="completed-heading"><h3>Completed</h3><span id="completed-count">0</span></div>
                 <div id="completed-list" class="review-list completed-list"></div>
