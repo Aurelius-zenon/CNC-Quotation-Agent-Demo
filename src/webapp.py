@@ -74,7 +74,7 @@ def status():
     }
 
 
-async def respond(send, code, body, content_type="application/json"):
+async def respond(send, code, body, content_type="application/json", extra_headers=()):
     data = body if isinstance(body, bytes) else json.dumps(body, default=str).encode()
     await send(
         {
@@ -84,6 +84,7 @@ async def respond(send, code, body, content_type="application/json"):
                 (b"content-type", content_type.encode()),
                 (b"cache-control", b"no-store"),
                 (b"x-content-type-options", b"nosniff"),
+                *extra_headers,
             ],
         }
     )
@@ -161,7 +162,13 @@ async def app(scope, receive, send):
                 or content_type == "application/javascript"
             ):
                 content_type += "; charset=utf-8"
-            await respond(send, 200, file.read_bytes(), content_type)
+            await respond(
+                send,
+                200,
+                file.read_bytes(),
+                content_type,
+                [(b"content-disposition", b"inline")],
+            )
             return
     if path.startswith("/api/") or path in ("/ping", "/invocations"):
         await agentcore_app(scope, receive, send)
